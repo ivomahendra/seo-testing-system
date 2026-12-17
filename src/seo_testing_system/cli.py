@@ -87,8 +87,8 @@ def main() -> int:
     if args.command == "report":
         output = args.output or f"reports/{args.run_id}.txt"
         try:
+            finish_run(args.db, args.run_id, report_path=output)
             destination = write_run_report(args.db, args.run_id, output, args.timezone)
-            finish_run(args.db, args.run_id, report_path=str(destination))
         except (OSError, sqlite3.Error, ValueError, KeyError) as exc:
             logging.error("Gagal membuat laporan: %s", exc)
             return 2
