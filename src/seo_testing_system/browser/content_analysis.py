@@ -1,7 +1,7 @@
 """Deterministic SEO and content analysis for an extracted article snapshot."""
 
-from dataclasses import asdict, dataclass
 import math
+from dataclasses import asdict, dataclass
 from urllib.parse import urlparse
 
 
