@@ -64,8 +64,9 @@ def run_workflow(
     Existing page QA results are retained and skipped on subsequent attempts.
     """
     data = load_run_report_data(database_path, run_id)
-    if data["run"]["status"] != "RUNNING":
-        raise ValueError(f"Workflow hanya menerima run berstatus RUNNING, bukan {data['run']['status']}.")
+    run_status = data["run"]["status"]
+    if run_status != "RUNNING":
+        raise ValueError("Workflow hanya menerima run berstatus RUNNING, bukan {}.".format(run_status))
 
     destination = Path(report_path or f"reports/{run_id}.txt")
     search_saved, paused = run_manual_capture(
