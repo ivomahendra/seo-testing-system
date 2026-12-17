@@ -169,6 +169,22 @@ def save_search_observation(
         return int(cursor.lastrowid)
 
 
+def load_run_articles(path: str | Path, run_id: str) -> list[dict]:
+    """Load the immutable article snapshots in their original input order."""
+    with connect_database(path) as connection:
+        run = connection.execute("SELECT 1 FROM runs WHERE id = ?", (run_id,)).fetchone()
+        if run is None:
+            raise ValueError(f"Run tidak ditemukan: {run_id}")
+        rows = connection.execute(
+            """
+            SELECT article_id, title, url, keyword
+            FROM run_articles WHERE run_id = ? ORDER BY rowid
+            """,
+            (run_id,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
 def save_page_check(
     path: str | Path,
     run_id: str,
@@ -181,6 +197,17 @@ def save_page_check(
     page_title: str | None = None,
     canonical_url: str | None = None,
     content_detected: bool | None = None,
+    meta_description: str | None = None,
+    h1_count: int | None = None,
+    heading_outline: str | None = None,
+    word_count: int | None = None,
+    estimated_reading_minutes: int | None = None,
+    image_count: int | None = None,
+    images_missing_alt: int | None = None,
+    internal_link_count: int | None = None,
+    external_link_count: int | None = None,
+    keyword_occurrences: int | None = None,
+    findings: str | None = None,
     error: str | None = None,
 ) -> int:
     """Persist one page QA result without coupling storage to a browser."""
@@ -192,8 +219,11 @@ def save_page_check(
             """
             INSERT INTO page_checks (
                 run_id, article_id, status, http_status, final_url, page_title,
-                canonical_url, content_detected, checked_at, error
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                canonical_url, content_detected, checked_at, error,
+                meta_description, h1_count, heading_outline, word_count,
+                estimated_reading_minutes, image_count, images_missing_alt,
+                internal_link_count, external_link_count, keyword_occurrences, findings
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 run_id,
@@ -206,6 +236,17 @@ def save_page_check(
                 None if content_detected is None else int(content_detected),
                 checked_at or utc_now(),
                 error,
+                meta_description,
+                h1_count,
+                heading_outline,
+                word_count,
+                estimated_reading_minutes,
+                image_count,
+                images_missing_alt,
+                internal_link_count,
+                external_link_count,
+                keyword_occurrences,
+                findings,
             ),
         )
         return int(cursor.lastrowid)
