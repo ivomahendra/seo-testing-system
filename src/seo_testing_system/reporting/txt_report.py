@@ -80,17 +80,17 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
                 f"Final URL    : {item['final_url'] or '-'}",
                 f"Title        : {item['page_title'] or '-'}",
                 f"Canonical    : {item['canonical_url'] or '-'}",
-                f"Meta desc.: {_display(item, 'meta_description')}"
-                f"Jumlah H1: {_display(item, 'h1_count')}"
-                f"Jumlah kata: {_display(item, 'word_count')}"
-                f"Estimasi baca: {_display(item, 'estimated_reading_minutes')}"
-                f"Gambar: {_display(item, 'image_count')}"
-                f"Gambar rusak: {_display(item, 'images_broken')}"
-                f"Tanpa alt: {_display(item, 'images_missing_alt')}"
-                f"Internal link: {_display(item, 'internal_link_count')}"
-                f"External link: {_display(item, 'external_link_count')}"
-                f"Keyword count: {_display(item, 'keyword_occurrences')}"
-                f"Heading      : {item.get('heading_outline') or '-'}",
+                f"Meta desc.      : {_display(item, 'meta_description')}",
+                f"Jumlah H1       : {_display(item, 'h1_count')}",
+                f"Jumlah kata     : {_display(item, 'word_count')}",
+                f"Estimasi baca   : {_display(item, 'estimated_reading_minutes')} menit",
+                f"Gambar          : {_display(item, 'image_count')}",
+                f"Gambar rusak    : {_display(item, 'images_broken')}",
+                f"Gambar tanpa alt: {_display(item, 'images_missing_alt')}",
+                f"Internal link   : {_display(item, 'internal_link_count')}",
+                f"External link   : {_display(item, 'external_link_count')}",
+                f"Keyword count   : {_display(item, 'keyword_occurrences')}",
+                f"Heading         : {item.get('heading_outline') or '-'}",
                 f"Temuan       : {item.get('findings') or '-'}",
                 "Konten ada   : "
                 f"{item['content_detected'] if item['content_detected'] is not None else '-'}",
