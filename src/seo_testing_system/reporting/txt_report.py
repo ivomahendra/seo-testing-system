@@ -35,7 +35,8 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
     ]
     for article in data["articles"]:
         lines.append(
-            f"- {article['id']} | {article['title']} | keyword: {article['keyword']} | {article['url']}"
+            f"- {article['id']} | {article['title']} | "
+            f"keyword: {article['keyword']} | {article['url']}"
         )
     lines.extend(["", "HASIL PENCARIAN", "-" * 52])
     observations = data["search_observations"]
@@ -74,7 +75,8 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
                 f"Final URL    : {item['final_url'] or '-'}",
                 f"Title        : {item['page_title'] or '-'}",
                 f"Canonical    : {item['canonical_url'] or '-'}",
-                f"Konten ada   : {item['content_detected'] if item['content_detected'] is not None else '-'}",
+                "Konten ada   : "
+                f"{item['content_detected'] if item['content_detected'] is not None else '-'}",
                 f"Waktu        : {_local_time(item['checked_at'], timezone)}",
                 f"Error        : {item['error'] or '-'}",
                 "",
