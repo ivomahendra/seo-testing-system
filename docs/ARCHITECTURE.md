@@ -11,13 +11,10 @@
     Run Controller ----------------------+
        |                                 |
        v                                 v
-    Search Observation Workflow      Article Page QA
+    Human-assisted SERP capture       Article Page QA
        |                                 |
        v                                 v
-    Search Adapter                   Playwright / Chromium
-       |                                 |
-       v                                 |
-    SERP Result Parser                   |
+    Query Builder / URL Matcher       Playwright / Chromium
        |                                 |
        +---------------+-----------------+
                        |
@@ -29,26 +26,41 @@
                        v
                  TXT Report Writer
 
-## Proposed modules
+## Implemented modules
 
-- app/main.py: command-line entry point and manual run orchestration.
-- app/config.py: validated configuration and defaults.
-- app/input/: CSV parsing and validation.
-- app/search/: search adapter interface, query builder, SERP parser, URL matcher, and rank calculator.
-- app/browser/: Playwright lifecycle and page inspection for owned/authorized target pages.
-- app/storage/: SQLite schema, repositories, and migrations.
-- app/reporting/: TXT report formatting.
-- app/models/: typed domain models and status enums.
+- seo_testing_system/cli.py: command-line entry point and manual run commands.
+- seo_testing_system/config.py: validated configuration and defaults.
+- seo_testing_system/input/: CSV parsing and validation.
+- seo_testing_system/search/query_builder.py: three query types per article.
+- seo_testing_system/search/search_url.py: Google Indonesia URL construction.
+- seo_testing_system/search/manual_capture.py: interactive browser-assisted capture and incremental persistence.
+- seo_testing_system/search/url_matcher.py: conservative URL comparison.
+- seo_testing_system/browser/: planned Playwright lifecycle and page inspection for owned/authorized target pages.
+- seo_testing_system/storage/: SQLite schema, repositories, and migrations.
+- seo_testing_system/reporting/: TXT report formatting.
+- seo_testing_system/models.py: typed domain models and status enums.
 
-## Search adapter boundary
+## Search collection boundary
 
-Search collection is isolated behind an interface so compliant alternatives can be supported without rewriting ranking and reporting layers.
+The MVP uses a sequential, human-assisted workflow. For every article in the run snapshot, the application builds three query URLs in the agreed order (exact title, URL diagnostic, primary keyword), opens one query at a time in the default browser, and waits for a configurable inspection delay (30 seconds by default). The operator then inspects the result pages and enters the observed status, pages inspected, organic listings inspected, target page/position, and matched URL. Each completed observation is persisted immediately. A full run of 18 articles therefore queues 54 queries; the operator does not need to create per-article CSV files.
 
-The adapter may support a human-assisted workflow where the operator opens Search, confirms query/results, and the application records the evidence. Automated collection is enabled only where permitted. CAPTCHA or access-denied responses terminate that search attempt; the system must not attempt evasion.
+The workflow displays overall query progress, skips article/query pairs already stored when resumed, and accepts q at any input prompt to pause safely. Invalid candidate URLs are saved as INCONCLUSIVE rather than aborting the whole run. It does not scrape Google result pages or automate CAPTCHA handling. CAPTCHA or access-denied responses are recorded as BLOCKED and the operator stops that observation.
+
+Google URLs use the Indonesia-oriented domain and hl=id, gl=id parameters. These settings do not guarantee neutral or location-independent results.
+
+## Query definitions
+
+- EXACT_TITLE: the article title enclosed in double quotes.
+- URL_DIAGNOSTIC: a site: query scoped to the article host and path. Treat it as an indexing clue, not a keyword ranking measurement.
+- PRIMARY_KEYWORD: the single primary keyword from the article snapshot.
+
+## URL matching
+
+Only scheme/host case and non-root trailing slash differences are normalized. Path case, query strings, fragments, and domains remain distinct. A candidate URL that differs from the article target is recorded as INCONCLUSIVE, not FOUND. Redirect and canonical equivalence are deferred to page QA.
 
 ## Browser context
 
-Use a fresh isolated Playwright context for each QA session. Do not reuse a signed-in personal browser profile. This provides session isolation but does not guarantee neutral search results or remove network/location-based variation.
+A fresh isolated Playwright context is planned for each QA session. Do not reuse a signed-in personal browser profile. A fresh context is isolated, not guaranteed neutral or unpersonalized.
 
 ## Initial data model
 
@@ -98,11 +110,12 @@ Use a fresh isolated Playwright context for each QA session. Do not reuse a sign
 
 ## Position calculation
 
-Position is the one-based ordinal among confidently identified organic listings in the inspected result set. Ads and non-organic modules do not increment organic position. If the parser cannot reliably classify a result, do not guess; mark the observation inconclusive.
+Position is entered by the operator as the one-based ordinal among confidently identified organic listings in the inspected result set. Ads and non-organic modules do not increment organic position. If the operator cannot confidently classify results, use INCONCLUSIVE. URL_DIAGNOSTIC positions are not keyword rankings.
 
 ## Reliability and observability
 
-- Use explicit timeouts and bounded retries only for transient network failures.
+- Record only pages and organic listings actually inspected. The configurable delay is time for genuine operator inspection, not simulated engagement or a ranking manipulation technique.
+- The maximum scope is ten pages per query.
 - Do not retry CAPTCHA or access-denied responses automatically.
 - Log run IDs and article IDs for traceability.
 - Persist each completed observation so partial runs remain useful.

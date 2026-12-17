@@ -29,13 +29,15 @@
 
 ## Phase 3 — Search observation workflow
 
-- [ ] Define search adapter interface.
-- [ ] Implement query construction for title, URL diagnostic, and keyword.
-- [ ] Implement compliant manual/human-confirmed SERP capture workflow.
-- [ ] Evaluate whether automated Google collection is permitted before implementing it.
-- [ ] Implement conservative organic-result classification and URL matching.
-- [ ] Implement page/position calculation and ten-page scope tracking.
-- [ ] Test blocked, incomplete, malformed, and ambiguous SERP cases.
+- [x] Define query construction for title, URL diagnostic, and keyword.
+- [x] Implement Indonesia-oriented Google Search URL construction.
+- [x] Implement human-assisted SERP capture through the default browser.
+- [x] Persist each completed observation immediately.
+- [x] Resume interrupted runs by skipping already recorded article/query pairs.
+- [x] Apply conservative URL matching; differing candidates remain inconclusive.
+- [x] Track pages and organic listings actually inspected, with a maximum of ten pages.
+- [x] Test query generation, locale, URL matching, persistence, resume, delay, safe pause, invalid URL handling, and invalid run state.
+- [ ] Validate the workflow manually on a small sample of portfolio articles.
 
 ## Phase 4 — Article page QA
 

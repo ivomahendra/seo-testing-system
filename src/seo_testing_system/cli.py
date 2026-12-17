@@ -9,6 +9,7 @@ from seo_testing_system import __version__
 from seo_testing_system.config import APP_NAME
 from seo_testing_system.input.csv_reader import CSVValidationError, load_articles
 from seo_testing_system.reporting.txt_report import write_run_report
+from seo_testing_system.search.manual_capture import run_manual_capture
 from seo_testing_system.storage.database import initialize_database
 from seo_testing_system.storage.repository import create_run, set_report_path
 
@@ -33,6 +34,20 @@ def build_parser() -> argparse.ArgumentParser:
     start.add_argument("--run-id", help="ID run opsional; dibuat otomatis jika tidak diisi.")
     start.add_argument("--locale", default="id-ID", help="Locale pengamatan (default: id-ID).")
     start.add_argument("--pages", type=int, default=10, help="Batas halaman SERP (1–10).")
+
+    search = subparsers.add_parser(
+        "search-run", help="Catat hasil Google SERP secara manual berbantuan browser."
+    )
+    search.add_argument("--db", default="data/seo_testing.db", help="Path database.")
+    search.add_argument("--run-id", required=True, help="ID run yang akan diproses.")
+    search.add_argument("--no-open", action="store_true", help="Jangan buka browser otomatis.")
+    search.add_argument(
+        "--delay-seconds",
+        type=float,
+        default=30,
+        metavar="SECONDS",
+        help="Waktu pemeriksaan manual per query dalam detik (0–3600; default: 30).",
+    )
 
     report = subparsers.add_parser("report", help="Buat laporan TXT dari run tersimpan.")
     report.add_argument("--db", default="data/seo_testing.db", help="Path database.")
@@ -82,6 +97,30 @@ def main() -> int:
             logging.error("Gagal membuat run: %s", exc)
             return 2
         logging.info("Run dibuat: %s (%d artikel).", run_id, len(articles))
+        return 0
+
+    if args.command == "search-run":
+        try:
+            saved, stopped = run_manual_capture(
+                args.db,
+                args.run_id,
+                open_browser=not args.no_open,
+                delay_seconds=args.delay_seconds,
+            )
+        except KeyboardInterrupt:
+            logging.warning("Dihentikan pengguna. Observasi yang sudah tersimpan tetap aman.")
+            return 130
+        except (OSError, sqlite3.Error, ValueError) as exc:
+            logging.error("Gagal menjalankan observasi SERP: %s", exc)
+            return 2
+        logging.info("Observasi baru tersimpan: %d.", saved)
+        if stopped:
+            logging.info(
+                "Run dihentikan sebelum seluruh query selesai; "
+                "jalankan kembali untuk melanjutkan."
+            )
+        else:
+            logging.info("Seluruh query yang tersisa sudah diproses.")
         return 0
 
     if args.command == "report":
