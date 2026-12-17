@@ -66,8 +66,9 @@ def run_workflow(
     data = load_run_report_data(database_path, run_id)
     run_status = data["run"]["status"]
     if run_status != "RUNNING":
-        message = "Workflow hanya menerima run berstatus RUNNING, bukan {}."
-        raise ValueError(message.format(run_status))
+        raise ValueError(
+            f"Workflow hanya menerima run berstatus RUNNING, bukan {run_status}."
+        )
 
     destination = Path(report_path or f"reports/{run_id}.txt")
     search_saved, paused = run_manual_capture(
