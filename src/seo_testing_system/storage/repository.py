@@ -109,6 +109,20 @@ def set_report_path(path: str | Path, run_id: str, report_path: str) -> None:
             raise ValueError(f"Run tidak ditemukan: {run_id}")
 
 
+def _require_run_article(
+    connection: sqlite3.Connection, run_id: str, article_id: str
+) -> None:
+    """Ensure an observation belongs to the article snapshot for this run."""
+    row = connection.execute(
+        "SELECT 1 FROM run_articles WHERE run_id = ? AND article_id = ?",
+        (run_id, article_id),
+    ).fetchone()
+    if row is None:
+        raise ValueError(
+            f"Artikel {article_id!r} tidak termasuk dalam run {run_id!r}."
+        )
+
+
 def save_search_observation(
     path: str | Path,
     run_id: str,
@@ -116,8 +130,9 @@ def save_search_observation(
     observed_at: str | None = None,
     notes: str | None = None,
 ) -> int:
-    """Persist one completed search observation."""
+    """Persist one completed search observation for an article in the run."""
     with connect_database(path) as connection:
+        _require_run_article(connection, run_id, observation.article_id)
         cursor = connection.execute(
             """
             INSERT INTO search_observations (
@@ -162,6 +177,7 @@ def save_page_check(
     if status not in {"PASS", "FAIL", "PAGE_ERROR", "INCONCLUSIVE"}:
         raise ValueError("Status page check tidak dikenal.")
     with connect_database(path) as connection:
+        _require_run_article(connection, run_id, article_id)
         cursor = connection.execute(
             """
             INSERT INTO page_checks (
