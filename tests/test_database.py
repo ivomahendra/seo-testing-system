@@ -13,4 +13,9 @@ def test_initialize_database_creates_tables(tmp_path):
                 "SELECT name FROM sqlite_master WHERE type='table'"
             )
         }
-    assert {"articles", "runs", "search_observations", "page_checks"} <= tables
+    assert {"articles", "runs", "run_articles", "search_observations", "page_checks"} <= tables
+    with sqlite3.connect(path) as connection:
+        run_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(runs)")
+        }
+    assert "report_path" in run_columns
