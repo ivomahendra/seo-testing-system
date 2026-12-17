@@ -98,6 +98,17 @@ def finish_run(
             raise ValueError(f"Run tidak ditemukan: {run_id}")
 
 
+def set_report_path(path: str | Path, run_id: str, report_path: str) -> None:
+    """Associate a generated report with a run without changing its status."""
+    with connect_database(path) as connection:
+        cursor = connection.execute(
+            "UPDATE runs SET report_path = ? WHERE id = ?",
+            (report_path, run_id),
+        )
+        if cursor.rowcount == 0:
+            raise ValueError(f"Run tidak ditemukan: {run_id}")
+
+
 def save_search_observation(
     path: str | Path,
     run_id: str,
