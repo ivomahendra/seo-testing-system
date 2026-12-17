@@ -1,4 +1,4 @@
-"""SQLite database bootstrap and minimal MVP schema."""
+"""SQLite database bootstrap and additive schema migration."""
 
 import sqlite3
 from pathlib import Path
@@ -22,7 +22,14 @@ CREATE TABLE IF NOT EXISTS runs (
     search_scope_pages INTEGER NOT NULL DEFAULT 10
         CHECK (search_scope_pages BETWEEN 1 AND 10),
     status TEXT NOT NULL,
-    app_version TEXT NOT NULL
+    app_version TEXT NOT NULL,
+    report_path TEXT
+);
+
+CREATE TABLE IF NOT EXISTS run_articles (
+    run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    article_id TEXT NOT NULL REFERENCES articles(id),
+    PRIMARY KEY (run_id, article_id)
 );
 
 CREATE TABLE IF NOT EXISTS search_observations (
@@ -55,12 +62,23 @@ CREATE TABLE IF NOT EXISTS page_checks (
     checked_at TEXT NOT NULL,
     error TEXT
 );
+
+CREATE INDEX IF NOT EXISTS idx_search_observations_run
+    ON search_observations(run_id, article_id);
+CREATE INDEX IF NOT EXISTS idx_page_checks_run
+    ON page_checks(run_id, article_id);
 """
 
 
 def initialize_database(path: str | Path) -> None:
-    """Create the database and its tables if they do not exist."""
+    """Create tables and safely add columns/tables to an existing Phase 1 DB."""
     db_path = Path(path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(db_path) as connection:
+        connection.execute("PRAGMA foreign_keys = ON")
         connection.executescript(SCHEMA)
+        columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(runs)").fetchall()
+        }
+        if "report_path" not in columns:
+            connection.execute("ALTER TABLE runs ADD COLUMN report_path TEXT")
