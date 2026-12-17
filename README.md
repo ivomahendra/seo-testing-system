@@ -2,13 +2,17 @@
 
 Aplikasi lokal untuk observasi visibilitas artikel di Google Search dan pengecekan teknis halaman website.
 
-**Status:** Phase 1 selesai; Phase 2 (SQLite persistence dan laporan TXT) sedang divalidasi. Pengambilan hasil Google dan browser QA belum diimplementasikan.
+**Status:** Phase 1 dan Phase 2 selesai; Phase 3 human-assisted SERP capture sudah diimplementasikan dan menunggu validasi lokal. Page QA browser belum diimplementasikan.
 
 ## Fitur saat ini
 
 - Validasi CSV artikel (satu keyword utama per artikel).
 - CLI untuk inisialisasi SQLite dan membuat run manual.
 - Penyimpanan snapshot artikel, metadata run, observasi pencarian, dan hasil page QA.
+- Pembuatan tiga query per artikel: exact title, URL diagnostic, dan primary keyword.
+- Human-assisted SERP capture melalui browser default; tidak melakukan scraping Google.
+- Penyimpanan setiap observasi segera dan resume dengan melewati query yang sudah tersimpan.
+- Pencocokan URL konservatif agar URL berbeda tidak salah dianggap sebagai target.
 - Laporan TXT per run dengan zona waktu tampilan yang dapat dipilih.
 - Test otomatis dan lint.
 
@@ -18,7 +22,7 @@ Aplikasi lokal untuk observasi visibilitas artikel di Google Search dan pengecek
 - Linux (dikembangkan dan diuji pada Linux)
 - Git
 
-Playwright + Chromium akan ditambahkan pada Phase 4. Belum diperlukan untuk Phase 1–3.
+Playwright + Chromium untuk page QA direncanakan pada Phase 4. Phase 3 menggunakan browser default dan tidak memerlukan Playwright.
 
 ## Instalasi development
 
@@ -55,6 +59,29 @@ seo-test create-run --input data/articles.portfolio.csv --db data/seo_testing.db
 
 Perintah `create-run` menghasilkan ID run otomatis dan menyimpan daftar artikel sebagai snapshot agar laporan historis tidak berubah ketika metadata CSV diperbarui. ID run dapat ditentukan dengan `--run-id`. Batas halaman SERP dapat diatur dengan `--pages` (1–10).
 
+## Mengumpulkan observasi SERP secara manual
+
+```bash
+seo-test search-run --db data/seo_testing.db --run-id RUN_ID
+```
+
+Untuk setiap artikel, aplikasi menyiapkan tiga query dan membuka Google Indonesia di browser default. Periksa hasil organik secara manual, lalu masukkan status, jumlah halaman dan listing organik yang benar-benar diperiksa, serta posisi dan URL jika target ditemukan.
+
+- Gunakan maksimal jumlah halaman yang ditetapkan pada run (1–10).
+- Jangan hitung iklan atau modul non-organik sebagai posisi organik.
+- Jika CAPTCHA atau access denied muncul, hentikan pemeriksaan dan pilih status BLOCKED.
+- Jika URL hasil berbeda dari URL target, aplikasi tidak akan menghitungnya sebagai FOUND; observasi menjadi INCONCLUSIVE.
+- URL diagnostic adalah petunjuk kemunculan URL, bukan pengukuran ranking keyword.
+- Gunakan `q` pada prompt status untuk menghentikan proses. Observasi yang telah tersimpan tetap aman.
+- Jalankan kembali perintah yang sama untuk melanjutkan; pasangan artikel/query yang sudah tersimpan akan dilewati.
+- Gunakan `--no-open` jika ingin membuka URL pencarian sendiri.
+
+Contoh:
+
+```bash
+seo-test search-run --db data/seo_testing.db --run-id RUN_ID --no-open
+```
+
 ## Membuat laporan TXT
 
 ```bash
@@ -63,7 +90,7 @@ seo-test report --db data/seo_testing.db --run-id RUN_ID
 
 Secara default laporan disimpan ke `reports/RUN_ID.txt` dan menggunakan zona waktu `Asia/Jakarta`. Gunakan `--output` atau `--timezone` untuk mengubahnya.
 
-Pada Phase 2, laporan dapat dibuat meskipun belum ada observasi pencarian atau page QA; bagian tersebut akan ditandai belum tersedia. Pembuatan laporan tidak otomatis menutup run: status tetap `RUNNING` sampai workflow pengujian benar-benar selesai pada fase integrasi.
+Pembuatan laporan tidak otomatis menutup run: status tetap `RUNNING` sampai workflow pengujian benar-benar selesai pada fase integrasi.
 
 Database dan hasil pengujian bersifat lokal; jangan commit file database atau laporan.
 
@@ -76,6 +103,6 @@ ruff check .
 
 ## Batasan pengukuran
 
-Hasil pencarian adalah observasi pada waktu dan konfigurasi tertentu, bukan peringkat universal. `NOT_FOUND_IN_SCOPE` tidak sama dengan `NOT_INDEXED`. Pengambilan hasil Google harus mematuhi ketentuan yang berlaku; sistem wajib berhenti saat CAPTCHA atau pemblokiran dan tidak menyediakan mekanisme bypass. Jika otomatisasi tidak diizinkan, gunakan alur input hasil secara manual.
+Hasil pencarian adalah observasi pada waktu dan konfigurasi tertentu, bukan peringkat universal. Parameter locale Indonesia tidak menghilangkan variasi lokasi, personalisasi, atau data center. `NOT_FOUND_IN_SCOPE` tidak sama dengan `NOT_INDEXED`. Sistem tidak melakukan scraping Google dan tidak menyediakan mekanisme bypass CAPTCHA atau pemblokiran.
 
 Page QA terpisah dari status indexing. Sistem tidak mensimulasikan kunjungan atau dwell time untuk memanipulasi metrik.
