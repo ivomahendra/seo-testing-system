@@ -7,6 +7,7 @@ import sys
 
 from seo_testing_system import __version__
 from seo_testing_system.config import APP_NAME
+from seo_testing_system.browser.page_qa import run_page_qa
 from seo_testing_system.input.csv_reader import CSVValidationError, load_articles
 from seo_testing_system.reporting.txt_report import write_run_report
 from seo_testing_system.search.manual_capture import run_manual_capture
@@ -41,6 +42,14 @@ def build_parser() -> argparse.ArgumentParser:
     search.add_argument("--db", default="data/seo_testing.db", help="Path database.")
     search.add_argument("--run-id", required=True, help="ID run yang akan diproses.")
     search.add_argument("--no-open", action="store_true", help="Jangan buka browser otomatis.")
+
+    page_qa = subparsers.add_parser(
+        "page-qa", help="Periksa halaman artikel milik sendiri dengan Chromium."
+    )
+    page_qa.add_argument("--db", default="data/seo_testing.db", help="Path database.")
+    page_qa.add_argument("--run-id", required=True, help="ID run yang akan diperiksa.")
+    page_qa.add_argument("--headed", action="store_true", help="Tampilkan jendela Chromium.")
+    page_qa.add_argument("--timeout-ms", type=int, default=30000, help="Timeout navigasi.")
 
     report = subparsers.add_parser("report", help="Buat laporan TXT dari run tersimpan.")
     report.add_argument("--db", default="data/seo_testing.db", help="Path database.")
@@ -112,6 +121,20 @@ def main() -> int:
         else:
             logging.info("Seluruh query yang tersisa sudah diproses.")
         return 0
+
+    if args.command == "page-qa":
+        try:
+            saved, failed = run_page_qa(
+                args.db,
+                args.run_id,
+                headless=not args.headed,
+                timeout_ms=args.timeout_ms,
+            )
+        except (OSError, sqlite3.Error, ValueError, RuntimeError) as exc:
+            logging.error("Gagal menjalankan page QA: %s", exc)
+            return 2
+        logging.info("Page QA tersimpan: %d; gagal/tidak lengkap: %d.", saved, failed)
+        return 0 if failed == 0 else 1
 
     if args.command == "report":
         output = args.output or f"reports/{args.run_id}.txt"
