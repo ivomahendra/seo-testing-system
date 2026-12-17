@@ -6,8 +6,8 @@ import sqlite3
 import sys
 
 from seo_testing_system import __version__
-from seo_testing_system.config import APP_NAME
 from seo_testing_system.browser.page_qa import run_page_qa
+from seo_testing_system.config import APP_NAME
 from seo_testing_system.input.csv_reader import CSVValidationError, load_articles
 from seo_testing_system.reporting.txt_report import write_run_report
 from seo_testing_system.search.manual_capture import run_manual_capture
