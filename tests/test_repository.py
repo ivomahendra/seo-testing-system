@@ -10,6 +10,7 @@ from seo_testing_system.storage.repository import (
     load_run_report_data,
     save_page_check,
     save_search_observation,
+    set_report_path,
 )
 
 
@@ -85,3 +86,14 @@ def test_run_article_metadata_is_an_immutable_snapshot(tmp_path):
     data = load_run_report_data(db, run_id)
     assert data["articles"][0]["title"] == "Judul artikel"
     assert data["articles"][0]["url"] == "https://example.com/post/"
+
+
+def test_set_report_path_does_not_complete_run(tmp_path):
+    db = tmp_path / "seo.db"
+    initialize_database(db)
+    run_id = create_run(db, [sample_article()], app_version="0.1.0")
+    set_report_path(db, run_id, "reports/interim.txt")
+
+    data = load_run_report_data(db, run_id)
+    assert data["run"]["status"] == "RUNNING"
+    assert data["run"]["report_path"] == "reports/interim.txt"
