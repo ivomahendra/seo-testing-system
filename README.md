@@ -2,7 +2,7 @@
 
 Aplikasi lokal untuk observasi visibilitas artikel di Google Search dan pengecekan teknis halaman website.
 
-**Status:** Phase 1–2 selesai; Phase 3 human-assisted SERP capture menunggu validasi lokal; implementasi Phase 4 article page QA tersedia pada branch pengembangan dan menunggu validasi lokal.
+**Status:** Phase 1–3 telah diimplementasikan dan diuji lokal pada alur sampel. Phase 4 article page QA telah diuji dengan Chromium pada 18 artikel (18 PASS). Integrasi alur end-to-end masih menjadi pekerjaan berikutnya.
 
 ## Fitur saat ini
 
@@ -10,8 +10,8 @@ Aplikasi lokal untuk observasi visibilitas artikel di Google Search dan pengecek
 - CLI untuk inisialisasi SQLite dan membuat run manual.
 - Penyimpanan snapshot artikel, metadata run, observasi pencarian, dan hasil page QA.
 - Pembuatan tiga query per artikel: exact title, URL diagnostic, dan primary keyword.
-- Human-assisted SERP capture melalui browser default; tidak melakukan scraping Google.
-- Penyimpanan setiap observasi segera dan resume dengan melewati query yang sudah tersimpan.
+- Human-assisted SERP capture berurutan melalui browser default; tidak melakukan scraping Google.
+- Penyimpanan setiap observasi segera, progres query, jeda pemeriksaan yang dapat dikonfigurasi, dan resume dengan melewati query yang sudah tersimpan.
 - Pencocokan URL konservatif agar URL berbeda tidak salah dianggap sebagai target.
 - Laporan TXT per run dengan zona waktu tampilan yang dapat dipilih.
 - Playwright page QA untuk URL artikel milik sendiri/yang diizinkan, memakai konteks browser sementara per artikel.
@@ -75,14 +75,15 @@ Untuk setiap artikel, aplikasi menyiapkan tiga query dan membuka Google Indonesi
 - Jika CAPTCHA atau access denied muncul, hentikan pemeriksaan dan pilih status BLOCKED.
 - Jika URL hasil berbeda dari URL target, aplikasi tidak akan menghitungnya sebagai FOUND; observasi menjadi INCONCLUSIVE.
 - URL diagnostic adalah petunjuk kemunculan URL, bukan pengukuran ranking keyword.
-- Gunakan `q` pada prompt status untuk menghentikan proses. Observasi yang telah tersimpan tetap aman.
+- Gunakan `q` pada prompt mana pun untuk menghentikan sementara proses dengan aman. Observasi yang telah tersimpan tetap aman.
 - Jalankan kembali perintah yang sama untuk melanjutkan; pasangan artikel/query yang sudah tersimpan akan dilewati.
 - Gunakan `--no-open` jika ingin membuka URL pencarian sendiri.
+- Secara default, aplikasi memberi waktu pemeriksaan 30 detik per query. Atur dengan `--delay-seconds` (0–3600); waktu ini untuk pemeriksaan manual yang sungguh dilakukan, bukan simulasi engagement.
 
 Contoh:
 
 ```bash
-seo-test search-run --db data/seo_testing.db --run-id RUN_ID --no-open
+seo-test search-run --db data/seo_testing.db --run-id RUN_ID --no-open --delay-seconds 30
 ```
 
 ## Pemeriksaan halaman dan analisis artikel
