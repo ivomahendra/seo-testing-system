@@ -2,7 +2,7 @@
 
 Aplikasi lokal untuk observasi visibilitas artikel di Google Search dan pengecekan teknis halaman website.
 
-**Status:** Phase 1–3 telah diimplementasikan dan diuji lokal pada alur sampel. Phase 4 article page QA telah diuji dengan Chromium pada 18 artikel (18 PASS). Integrasi alur end-to-end masih menjadi pekerjaan berikutnya.
+**Status:** Phase 1–4 telah diimplementasikan dan diuji lokal. Workflow end-to-end tersedia untuk menjalankan atau melanjutkan SERP capture, page QA, dan laporan dalam satu perintah.
 
 ## Fitur saat ini
 
@@ -16,7 +16,7 @@ Aplikasi lokal untuk observasi visibilitas artikel di Google Search dan pengecek
 - Laporan TXT per run dengan zona waktu tampilan yang dapat dipilih.
 - Playwright page QA untuk URL artikel milik sendiri/yang diizinkan, memakai konteks browser sementara per artikel.
 - Analisis title, meta description, canonical, heading, jumlah kata, estimasi waktu baca, keyword, tautan, dan gambar.
-- Test otomatis dan lint.
+- Satu perintah workflow untuk menggabungkan seluruh tahapan dan melanjutkan run yang terjeda.\n- Resume page QA dengan melewati artikel yang hasilnya sudah tersimpan.\n- Laporan membedakan FOUND, NOT_FOUND_IN_SCOPE, BLOCKED, INCONCLUSIVE, PASS, FAIL, dan PAGE_ERROR.\n- Test otomatis dan lint.
 
 ## Kebutuhan
 
@@ -108,6 +108,30 @@ Analisis mencakup:
 
 Estimasi waktu baca adalah karakteristik panjang konten, bukan waktu tunggu browser. Sistem tidak menyimulasikan kunjungan, scrolling, atau dwell time. Page QA hanya membuka URL artikel yang diberikan; fitur ini tidak mengambil atau melakukan scraping hasil Google.
 
+## Menjalankan workflow terpadu
+
+Setelah membuat run, jalankan satu perintah berikut untuk mengerjakan seluruh alur:
+
+```bash
+seo-test workflow --db data/seo_testing.db --run-id RUN_ID
+```
+
+Workflow akan:
+1. Melanjutkan observasi SERP yang belum tersimpan.
+2. Jika proses dijeda dengan `q`, membuat laporan sementara dan mempertahankan status run sebagai `RUNNING`.
+3. Setelah tiga query per artikel tercatat, menjalankan page QA untuk artikel yang belum memiliki hasil.
+4. Melewati hasil page QA yang sudah tersimpan jika workflow dijalankan ulang.
+5. Menandai run `COMPLETED` dan membuat laporan akhir setelah seluruh artikel memiliki hasil page QA.
+
+Contoh opsi:
+
+```bash
+seo-test workflow --db data/seo_testing.db --run-id RUN_ID --delay-seconds 30
+seo-test workflow --db data/seo_testing.db --run-id RUN_ID --headed --timeout-ms 45000
+```
+
+Gunakan `--no-open` jika ingin membuka URL SERP secara manual. Jika Chromium gagal diluncurkan, run tetap terbuka agar masalah dapat diperbaiki lalu workflow dilanjutkan. Hasil per artikel seperti `PAGE_ERROR` tetap dicatat dan tidak menghapus hasil artikel lain; status run `COMPLETED` berarti semua tahap telah dicoba dan dicatat, bukan berarti semua halaman berstatus PASS.
+
 ## Membuat laporan TXT
 
 ```bash
@@ -116,7 +140,7 @@ seo-test report --db data/seo_testing.db --run-id RUN_ID
 
 Secara default laporan disimpan ke `reports/RUN_ID.txt` dan menggunakan zona waktu `Asia/Jakarta`. Gunakan `--output` atau `--timezone` untuk mengubahnya.
 
-Pembuatan laporan tidak otomatis menutup run: status tetap `RUNNING` sampai workflow pengujian benar-benar selesai pada fase integrasi.
+Pembuatan laporan manual tidak otomatis menutup run. Gunakan perintah `workflow` untuk menyelesaikan seluruh tahapan dan menetapkan status akhir.
 
 Database dan hasil pengujian bersifat lokal; jangan commit file database atau laporan.
 
