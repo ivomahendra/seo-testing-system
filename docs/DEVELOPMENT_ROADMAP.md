@@ -41,11 +41,14 @@
 
 ## Phase 4 — Article page QA
 
-- [ ] Add Playwright Chromium lifecycle.
-- [ ] Use isolated browser contexts.
-- [ ] Check navigation, HTTP response, title, canonical URL, and main content.
-- [ ] Add basic rendering and image checks.
-- [ ] Add controlled fixture-based browser tests.
+- [x] Add optional Playwright Chromium lifecycle and a `page-qa` CLI command.
+- [x] Use a fresh non-persistent browser context for each article.
+- [x] Check navigation, HTTP response, final URL, title, canonical URL, and main content.
+- [x] Analyze meta description, H1/heading outline, word count, estimated reading time, keyword occurrences, internal/external links, image alt text, and broken-image signals.
+- [x] Persist structured metrics and findings through an additive SQLite migration.
+- [x] Include page analysis in TXT reports without storing full article body text.
+- [ ] Run local Chromium smoke test against a small set of owned portfolio articles.
+- [ ] Add controlled fixture-based browser integration tests.
 
 ## Phase 5 — Integration and quality
 
