@@ -43,9 +43,9 @@
 
 ## Search collection boundary
 
-The MVP uses a human-assisted workflow. The application builds a query URL and may open it in the default browser. The operator inspects the result pages and enters the observed status, pages inspected, organic listings inspected, target page/position, and matched URL. Each completed observation is persisted immediately.
+The MVP uses a sequential, human-assisted workflow. For every article in the run snapshot, the application builds three query URLs in the agreed order (exact title, URL diagnostic, primary keyword), opens one query at a time in the default browser, and waits for a configurable inspection delay (30 seconds by default). The operator then inspects the result pages and enters the observed status, pages inspected, organic listings inspected, target page/position, and matched URL. Each completed observation is persisted immediately. A full run of 18 articles therefore queues 54 queries; the operator does not need to create per-article CSV files.
 
-The workflow skips article/query pairs already stored when resumed. It does not scrape Google result pages or automate CAPTCHA handling. CAPTCHA or access-denied responses are recorded as BLOCKED and the operator stops that observation.
+The workflow displays overall query progress, skips article/query pairs already stored when resumed, and accepts q at any input prompt to pause safely. Invalid candidate URLs are saved as INCONCLUSIVE rather than aborting the whole run. It does not scrape Google result pages or automate CAPTCHA handling. CAPTCHA or access-denied responses are recorded as BLOCKED and the operator stops that observation.
 
 Google URLs use the Indonesia-oriented domain and hl=id, gl=id parameters. These settings do not guarantee neutral or location-independent results.
 
