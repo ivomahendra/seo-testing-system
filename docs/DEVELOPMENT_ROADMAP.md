@@ -47,7 +47,7 @@
 - [x] Analyze meta description, H1/heading outline, word count, estimated reading time, keyword occurrences, internal/external links, image alt text, and broken-image signals.
 - [x] Persist structured metrics and findings through an additive SQLite migration.
 - [x] Include page analysis in TXT reports without storing full article body text.
-- [ ] Run local Chromium smoke test against a small set of owned portfolio articles.
+- [x] Run local Chromium smoke test against all 18 owned Indonesian portfolio articles (18 PASS, 0 failed/incomplete).
 - [ ] Add controlled fixture-based browser integration tests.
 
 ## Phase 5 — Integration and quality
