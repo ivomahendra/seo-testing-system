@@ -65,7 +65,9 @@ def build_parser() -> argparse.ArgumentParser:
     workflow.add_argument("--db", default="data/seo_testing.db", help="Path database.")
     workflow.add_argument("--run-id", required=True, help="ID run yang akan diproses.")
     workflow.add_argument("--report", help="Path output laporan TXT.")
-    workflow.add_argument("--no-open", action="store_true", help="Jangan buka browser SERP otomatis.")
+    workflow.add_argument(
+        "--no-open", action="store_true", help="Jangan buka browser SERP otomatis."
+    )
     workflow.add_argument(
         "--delay-seconds", type=float, default=30, metavar="SECONDS",
         help="Waktu pemeriksaan manual per query dalam detik (0–3600; default: 30).",
