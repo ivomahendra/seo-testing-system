@@ -6,7 +6,7 @@ from seo_testing_system.search.query_builder import build_article_queries
 from seo_testing_system.search.search_url import build_google_search_url
 from seo_testing_system.search.url_matcher import urls_match
 from seo_testing_system.storage.database import initialize_database
-from seo_testing_system.storage.repository import create_run, load_run_report_data
+from seo_testing_system.storage.repository import create_run, finish_run, load_run_report_data
 
 
 def article():
@@ -17,7 +17,11 @@ def article():
 
 def test_builds_three_queries_in_agreed_order():
     queries = build_article_queries(
-        {"title": "Judul Artikel", "url": "https://example.com/blog/post/", "keyword": "keyword utama"}
+        {
+            "title": "Judul Artikel",
+            "url": "https://example.com/blog/post/",
+            "keyword": "keyword utama",
+        }
     )
     assert queries == [
         (QueryType.EXACT_TITLE, '"Judul Artikel"'),
@@ -82,8 +86,6 @@ def test_manual_capture_rejects_completed_run(tmp_path):
     db = tmp_path / "seo.db"
     initialize_database(db)
     run_id = create_run(db, [article()], app_version="0.1.0", run_id="run-1")
-    from seo_testing_system.storage.repository import finish_run
-
     finish_run(db, run_id)
     try:
         run_manual_capture(str(db), run_id, open_browser=False)
