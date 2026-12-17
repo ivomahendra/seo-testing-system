@@ -30,9 +30,14 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
         f"Cakupan SERP : maksimal {run['search_scope_pages']} halaman per query",
         f"Versi aplikasi: {run['app_version']}",
         "",
-        "HASIL PENCARIAN",
+        "DAFTAR ARTIKEL DALAM RUN",
         "-" * 52,
     ]
+    for article in data["articles"]:
+        lines.append(
+            f"- {article['id']} | {article['title']} | keyword: {article['keyword']} | {article['url']}"
+        )
+    lines.extend(["", "HASIL PENCARIAN", "-" * 52])
     observations = data["search_observations"]
     if not observations:
         lines.append("Belum ada observasi pencarian yang tersimpan.")
@@ -80,7 +85,7 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
         [
             "RINGKASAN DAN BATASAN",
             "-" * 52,
-            f"Artikel dengan observasi: {len({x['article_id'] for x in observations + page_checks})}",
+            f"Artikel dalam run         : {len(data['articles'])}",
             f"Observasi pencarian     : {len(observations)}",
             f"Pemeriksaan halaman     : {len(page_checks)}",
             "Hasil ini merupakan observasi pada waktu dan konfigurasi run ini.",
