@@ -41,6 +41,13 @@ def build_parser() -> argparse.ArgumentParser:
     search.add_argument("--db", default="data/seo_testing.db", help="Path database.")
     search.add_argument("--run-id", required=True, help="ID run yang akan diproses.")
     search.add_argument("--no-open", action="store_true", help="Jangan buka browser otomatis.")
+    search.add_argument(
+        "--delay-seconds",
+        type=float,
+        default=30,
+        metavar="SECONDS",
+        help="Waktu pemeriksaan manual per query dalam detik (0–3600; default: 30).",
+    )
 
     report = subparsers.add_parser("report", help="Buat laporan TXT dari run tersimpan.")
     report.add_argument("--db", default="data/seo_testing.db", help="Path database.")
