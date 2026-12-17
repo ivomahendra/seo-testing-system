@@ -12,12 +12,13 @@
 
 ## Phase 1 — Project foundation
 
-- [ ] Add Python package and CLI entry point.
-- [ ] Add dependency and development configuration.
-- [ ] Add CSV example and strict input validation.
-- [ ] Add typed domain models and status enums.
-- [ ] Add logging and configuration handling.
-- [ ] Add unit-test and lint setup.
+- [x] Add Python package and CLI entry point.
+- [x] Add dependency and development configuration.
+- [x] Add CSV example and strict input validation.
+- [x] Add typed domain models and status enums.
+- [x] Add basic logging and configuration defaults.
+- [x] Add unit-test and lint setup.
+- [x] Add SQLite bootstrap schema for the initial data entities.
 
 ## Phase 2 — Storage and reporting
 
