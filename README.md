@@ -2,7 +2,7 @@
 
 Aplikasi lokal untuk observasi visibilitas artikel di Google Search dan pengecekan teknis halaman website.
 
-**Status:** Phase 1 dan Phase 2 selesai; Phase 3 human-assisted SERP capture sudah diimplementasikan dan menunggu validasi lokal. Page QA browser belum diimplementasikan.
+**Status:** Phase 1–2 selesai; Phase 3 menyediakan antrean SERP berurutan dengan konfirmasi manusia dan jeda pemeriksaan yang dapat dikonfigurasi. Phase 4 menyediakan page QA berbasis Playwright.
 
 ## Fitur saat ini
 
@@ -72,8 +72,8 @@ Untuk setiap artikel, aplikasi menyiapkan tiga query dan membuka Google Indonesi
 - Jika CAPTCHA atau access denied muncul, hentikan pemeriksaan dan pilih status BLOCKED.
 - Jika URL hasil berbeda dari URL target, aplikasi tidak akan menghitungnya sebagai FOUND; observasi menjadi INCONCLUSIVE.
 - URL diagnostic adalah petunjuk kemunculan URL, bukan pengukuran ranking keyword.
-- Gunakan `q` pada prompt status untuk menghentikan proses. Observasi yang telah tersimpan tetap aman.
-- Jalankan kembali perintah yang sama untuk melanjutkan; pasangan artikel/query yang sudah tersimpan akan dilewati.
+- Gunakan `q` pada prompt mana pun untuk menghentikan sementara proses. Observasi yang telah tersimpan tetap aman.
+- Jalankan kembali `search-run` dengan run ID yang sama untuk melanjutkan; pasangan artikel/query yang sudah tersimpan akan dilewati.
 - Gunakan `--no-open` jika ingin membuka URL pencarian sendiri.
 
 Contoh:
