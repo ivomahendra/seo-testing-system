@@ -2,6 +2,7 @@
 
 import argparse
 import logging
+import sqlite3
 import sys
 
 from seo_testing_system import __version__
@@ -44,7 +45,7 @@ def main() -> int:
     if args.command == "init-db":
         try:
             initialize_database(args.db)
-        except OSError as exc:
+        except (OSError, sqlite3.Error) as exc:
             logging.error("Gagal menyiapkan database: %s", exc)
             return 2
         logging.info("Database siap: %s", args.db)
