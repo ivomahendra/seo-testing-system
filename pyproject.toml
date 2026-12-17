@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "seo-testing-system"
+version = "0.1.0"
+description = "Local SEO visibility observations and website QA"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3", "ruff>=0.9"]
+browser = ["playwright>=1.49"]
+
+[project.scripts]
+seo-test = "seo_testing_system.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/seo_testing_system"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

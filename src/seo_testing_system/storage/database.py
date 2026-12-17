@@ -1,0 +1,66 @@
+"""SQLite database bootstrap and minimal MVP schema."""
+
+import sqlite3
+from pathlib import Path
+
+SCHEMA = """
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS articles (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    url TEXT NOT NULL,
+    keyword TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS runs (
+    id TEXT PRIMARY KEY,
+    started_at TEXT NOT NULL,
+    completed_at TEXT,
+    locale TEXT NOT NULL DEFAULT 'id-ID',
+    search_scope_pages INTEGER NOT NULL DEFAULT 10
+        CHECK (search_scope_pages BETWEEN 1 AND 10),
+    status TEXT NOT NULL,
+    app_version TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS search_observations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    article_id TEXT NOT NULL REFERENCES articles(id),
+    query_type TEXT NOT NULL,
+    query_text TEXT NOT NULL,
+    status TEXT NOT NULL,
+    pages_inspected INTEGER NOT NULL DEFAULT 0 CHECK (pages_inspected >= 0),
+    organic_results_inspected INTEGER NOT NULL DEFAULT 0
+        CHECK (organic_results_inspected >= 0),
+    target_position INTEGER CHECK (target_position IS NULL OR target_position >= 1),
+    target_page INTEGER CHECK (target_page IS NULL OR target_page >= 1),
+    matched_url TEXT,
+    observed_at TEXT NOT NULL,
+    notes TEXT
+);
+
+CREATE TABLE IF NOT EXISTS page_checks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    article_id TEXT NOT NULL REFERENCES articles(id),
+    status TEXT NOT NULL,
+    http_status INTEGER,
+    final_url TEXT,
+    page_title TEXT,
+    canonical_url TEXT,
+    content_detected INTEGER,
+    checked_at TEXT NOT NULL,
+    error TEXT
+);
+"""
+
+
+def initialize_database(path: str | Path) -> None:
+    """Create the database and its tables if they do not exist."""
+    db_path = Path(path)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(db_path) as connection:
+        connection.executescript(SCHEMA)
