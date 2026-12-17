@@ -2,7 +2,7 @@
 
 Aplikasi lokal untuk observasi visibilitas artikel di Google Search dan pengecekan teknis halaman website.
 
-**Status:** Phase 1–2 selesai; Phase 3 menyediakan antrean SERP berurutan dengan konfirmasi manusia dan jeda pemeriksaan yang dapat dikonfigurasi. Phase 4 menyediakan page QA berbasis Playwright.
+**Status:** Phase 1–3 telah diimplementasikan dan diuji lokal pada alur sampel. Phase 4 article page QA telah diuji dengan Chromium pada 18 artikel (18 PASS). Integrasi alur end-to-end masih menjadi pekerjaan berikutnya.
 
 ## Fitur saat ini
 
@@ -10,10 +10,12 @@ Aplikasi lokal untuk observasi visibilitas artikel di Google Search dan pengecek
 - CLI untuk inisialisasi SQLite dan membuat run manual.
 - Penyimpanan snapshot artikel, metadata run, observasi pencarian, dan hasil page QA.
 - Pembuatan tiga query per artikel: exact title, URL diagnostic, dan primary keyword.
-- Human-assisted SERP capture melalui browser default; tidak melakukan scraping Google.
-- Penyimpanan setiap observasi segera dan resume dengan melewati query yang sudah tersimpan.
+- Human-assisted SERP capture berurutan melalui browser default; tidak melakukan scraping Google.
+- Penyimpanan setiap observasi segera, progres query, jeda pemeriksaan yang dapat dikonfigurasi, dan resume dengan melewati query yang sudah tersimpan.
 - Pencocokan URL konservatif agar URL berbeda tidak salah dianggap sebagai target.
 - Laporan TXT per run dengan zona waktu tampilan yang dapat dipilih.
+- Playwright page QA untuk URL artikel milik sendiri/yang diizinkan, memakai konteks browser sementara per artikel.
+- Analisis title, meta description, canonical, heading, jumlah kata, estimasi waktu baca, keyword, tautan, dan gambar.
 - Test otomatis dan lint.
 
 ## Kebutuhan
@@ -22,7 +24,7 @@ Aplikasi lokal untuk observasi visibilitas artikel di Google Search dan pengecek
 - Linux (dikembangkan dan diuji pada Linux)
 - Git
 
-Playwright + Chromium untuk page QA direncanakan pada Phase 4. Phase 3 menggunakan browser default dan tidak memerlukan Playwright.
+Playwright + Chromium bersifat opsional untuk page QA. Phase 3 menggunakan browser default dan tidak memerlukan Playwright.
 
 ## Instalasi development
 
@@ -32,7 +34,8 @@ cd seo-testing-system
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,browser]"
+playwright install chromium
 ```
 
 ## Validasi CSV
@@ -72,15 +75,38 @@ Untuk setiap artikel, aplikasi menyiapkan tiga query dan membuka Google Indonesi
 - Jika CAPTCHA atau access denied muncul, hentikan pemeriksaan dan pilih status BLOCKED.
 - Jika URL hasil berbeda dari URL target, aplikasi tidak akan menghitungnya sebagai FOUND; observasi menjadi INCONCLUSIVE.
 - URL diagnostic adalah petunjuk kemunculan URL, bukan pengukuran ranking keyword.
-- Gunakan `q` pada prompt mana pun untuk menghentikan sementara proses. Observasi yang telah tersimpan tetap aman.
-- Jalankan kembali `search-run` dengan run ID yang sama untuk melanjutkan; pasangan artikel/query yang sudah tersimpan akan dilewati.
+- Gunakan `q` pada prompt mana pun untuk menghentikan sementara proses dengan aman. Observasi yang telah tersimpan tetap aman.
+- Jalankan kembali perintah yang sama untuk melanjutkan; pasangan artikel/query yang sudah tersimpan akan dilewati.
 - Gunakan `--no-open` jika ingin membuka URL pencarian sendiri.
+- Secara default, aplikasi memberi waktu pemeriksaan 30 detik per query. Atur dengan `--delay-seconds` (0–3600); waktu ini untuk pemeriksaan manual yang sungguh dilakukan, bukan simulasi engagement.
 
 Contoh:
 
 ```bash
-seo-test search-run --db data/seo_testing.db --run-id RUN_ID --no-open
+seo-test search-run --db data/seo_testing.db --run-id RUN_ID --no-open --delay-seconds 30
 ```
+
+## Pemeriksaan halaman dan analisis artikel
+
+Pastikan run sudah dibuat dan berisi URL artikel milik sendiri atau website yang secara eksplisit mengizinkan pemeriksaan. Pasang ekstra browser seperti pada bagian instalasi, lalu jalankan:
+
+```bash
+seo-test page-qa --db data/seo_testing.db --run-id RUN_ID
+```
+
+Secara default Chromium berjalan headless. Gunakan `--headed` untuk melihat browser dan `--timeout-ms 45000` untuk mengubah timeout navigasi.
+
+Untuk setiap artikel, sistem membuat konteks Chromium non-persisten yang baru, membuka URL dari snapshot run, membaca konten utama, lalu menutup konteks tersebut. Cookie dan storage lokal konteks dibuang saat ditutup. Ini tidak menghapus log server atau jejak yang disimpan layanan eksternal.
+
+Analisis mencakup:
+- Page title, meta description, canonical, jumlah H1, dan outline heading H1–H3.
+- Jumlah kata dan estimasi waktu baca (200 kata/menit).
+- Kemunculan keyword utama pada konten utama.
+- Jumlah internal link dan external link.
+- Jumlah gambar, gambar tanpa alt, dan gambar yang gagal dimuat.
+- Temuan disimpan sebagai metrik; teks lengkap artikel tidak disimpan.
+
+Estimasi waktu baca adalah karakteristik panjang konten, bukan waktu tunggu browser. Sistem tidak menyimulasikan kunjungan, scrolling, atau dwell time. Page QA hanya membuka URL artikel yang diberikan; fitur ini tidak mengambil atau melakukan scraping hasil Google.
 
 ## Membuat laporan TXT
 

@@ -35,7 +35,8 @@
 - seo_testing_system/search/search_url.py: Google Indonesia URL construction.
 - seo_testing_system/search/manual_capture.py: interactive browser-assisted capture and incremental persistence.
 - seo_testing_system/search/url_matcher.py: conservative URL comparison.
-- seo_testing_system/browser/: planned Playwright lifecycle and page inspection for owned/authorized target pages.
+- seo_testing_system/browser/page_qa.py: Playwright Chromium lifecycle with a fresh ephemeral context for each owned/authorized article URL.
+- seo_testing_system/browser/content_analysis.py: deterministic analysis of title, description, headings, body word count, reading-time estimate, images, links, and primary-keyword occurrences.
 - seo_testing_system/storage/: SQLite schema, repositories, and migrations.
 - seo_testing_system/reporting/: TXT report formatting.
 - seo_testing_system/models.py: typed domain models and status enums.
@@ -58,9 +59,13 @@ Google URLs use the Indonesia-oriented domain and hl=id, gl=id parameters. These
 
 Only scheme/host case and non-root trailing slash differences are normalized. Path case, query strings, fragments, and domains remain distinct. A candidate URL that differs from the article target is recorded as INCONCLUSIVE, not FOUND. Redirect and canonical equivalence are deferred to page QA.
 
-## Browser context
+## Article page QA
 
-A fresh isolated Playwright context is planned for each QA session. Do not reuse a signed-in personal browser profile. A fresh context is isolated, not guaranteed neutral or unpersonalized.
+The `page-qa` command visits only article URLs from the immutable run snapshot. It launches Chromium and creates a fresh non-persistent browser context for each article, with Indonesian locale and Asia/Jakarta timezone. Closing the context discards its local cookies and storage. It does not clear server-side logs or Google-side history.
+
+The inspector extracts the article/main content, title, meta description, canonical URL, heading outline, images, and links. It calculates word count, estimated reading time at 200 words/minute, primary-keyword occurrences, internal/external link counts, missing image alt text, and broken-image signals. The article body is analyzed in memory and is not stored in SQLite; only metrics and findings are persisted. The estimated reading time is descriptive, not a forced browser dwell period or simulated engagement.
+
+Only inspect websites owned by the user or for which explicit authorization exists. Do not use this command to visit Google search-result pages or automate Google SERP collection. A fresh context is isolated, not guaranteed neutral or unpersonalized.
 
 ## Initial data model
 
@@ -114,7 +119,7 @@ Position is entered by the operator as the one-based ordinal among confidently i
 
 ## Reliability and observability
 
-- Record only pages and organic listings actually inspected. The configurable delay is time for genuine operator inspection, not simulated engagement or a ranking manipulation technique.
+- Record only pages and organic listings actually inspected.
 - The maximum scope is ten pages per query.
 - Do not retry CAPTCHA or access-denied responses automatically.
 - Log run IDs and article IDs for traceability.

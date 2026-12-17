@@ -1,4 +1,4 @@
-"""SQLite database bootstrap and additive schema migration."""
+"""SQLite database bootstrap and additive schema migrations."""
 
 import sqlite3
 from pathlib import Path
@@ -63,7 +63,19 @@ CREATE TABLE IF NOT EXISTS page_checks (
     canonical_url TEXT,
     content_detected INTEGER,
     checked_at TEXT NOT NULL,
-    error TEXT
+    error TEXT,
+    meta_description TEXT,
+    h1_count INTEGER,
+    heading_outline TEXT,
+    word_count INTEGER,
+    estimated_reading_minutes INTEGER,
+    image_count INTEGER,
+    images_broken INTEGER,
+    images_missing_alt INTEGER,
+    internal_link_count INTEGER,
+    external_link_count INTEGER,
+    keyword_occurrences INTEGER,
+    findings TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_search_observations_run
@@ -72,19 +84,42 @@ CREATE INDEX IF NOT EXISTS idx_page_checks_run
     ON page_checks(run_id, article_id);
 """
 
+_PAGE_CHECK_MIGRATIONS = {
+    "meta_description": "TEXT",
+    "h1_count": "INTEGER",
+    "heading_outline": "TEXT",
+    "word_count": "INTEGER",
+    "estimated_reading_minutes": "INTEGER",
+    "image_count": "INTEGER",
+    "images_broken": "INTEGER",
+    "images_missing_alt": "INTEGER",
+    "internal_link_count": "INTEGER",
+    "external_link_count": "INTEGER",
+    "keyword_occurrences": "INTEGER",
+    "findings": "TEXT",
+}
+
 
 def initialize_database(path: str | Path) -> None:
-    """Create tables and safely add columns/tables to an existing Phase 1 DB."""
+    """Create tables and safely add columns to databases from earlier phases."""
     db_path = Path(path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(db_path)
     try:
         connection.execute("PRAGMA foreign_keys = ON")
         connection.executescript(SCHEMA)
-        columns = {
+        run_columns = {
             row[1] for row in connection.execute("PRAGMA table_info(runs)").fetchall()
         }
-        if "report_path" not in columns:
+        if "report_path" not in run_columns:
             connection.execute("ALTER TABLE runs ADD COLUMN report_path TEXT")
+        page_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(page_checks)").fetchall()
+        }
+        for name, sql_type in _PAGE_CHECK_MIGRATIONS.items():
+            if name not in page_columns:
+                connection.execute(
+                    f"ALTER TABLE page_checks ADD COLUMN {name} {sql_type}"
+                )
     finally:
         connection.close()

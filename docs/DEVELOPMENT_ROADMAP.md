@@ -36,16 +36,19 @@
 - [x] Resume interrupted runs by skipping already recorded article/query pairs.
 - [x] Apply conservative URL matching; differing candidates remain inconclusive.
 - [x] Track pages and organic listings actually inspected, with a maximum of ten pages.
-- [x] Test query generation, locale, URL matching, persistence, resume, delay, safe pause, invalid URL handling, and invalid run state.
+- [x] Test query generation, locale, URL matching, persistence, resume, and invalid run state.
 - [ ] Validate the workflow manually on a small sample of portfolio articles.
 
 ## Phase 4 — Article page QA
 
-- [ ] Add Playwright Chromium lifecycle.
-- [ ] Use isolated browser contexts.
-- [ ] Check navigation, HTTP response, title, canonical URL, and main content.
-- [ ] Add basic rendering and image checks.
-- [ ] Add controlled fixture-based browser tests.
+- [x] Add optional Playwright Chromium lifecycle and a `page-qa` CLI command.
+- [x] Use a fresh non-persistent browser context for each article.
+- [x] Check navigation, HTTP response, final URL, title, canonical URL, and main content.
+- [x] Analyze meta description, H1/heading outline, word count, estimated reading time, keyword occurrences, internal/external links, image alt text, and broken-image signals.
+- [x] Persist structured metrics and findings through an additive SQLite migration.
+- [x] Include page analysis in TXT reports without storing full article body text.
+- [x] Run local Chromium smoke test against all 18 owned Indonesian portfolio articles (18 PASS, 0 failed/incomplete).
+- [ ] Add controlled fixture-based browser integration tests.
 
 ## Phase 5 — Integration and quality
 

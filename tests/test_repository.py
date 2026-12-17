@@ -125,3 +125,37 @@ def test_page_check_requires_article_in_run_snapshot(tmp_path):
 
     with pytest.raises(ValueError, match="tidak termasuk dalam run"):
         save_page_check(db, "run-1", "article-2", status="PASS")
+
+
+def test_save_page_check_persists_article_analysis_metrics(tmp_path):
+    db = tmp_path / "seo.db"
+    initialize_database(db)
+    run_id = create_run(db, [sample_article()], app_version="0.1.0")
+    save_page_check(
+        db,
+        run_id,
+        "article-1",
+        status="PASS",
+        http_status=200,
+        page_title="Judul artikel",
+        meta_description="Deskripsi artikel",
+        h1_count=1,
+        heading_outline='["h1: Judul artikel", "h2: Isi"]',
+        word_count=1250,
+        estimated_reading_minutes=7,
+        image_count=3,
+        images_broken=1,
+        images_missing_alt=2,
+        internal_link_count=4,
+        external_link_count=2,
+        keyword_occurrences=8,
+        findings='["BROKEN_IMAGES", "IMAGES_WITHOUT_ALT"]',
+    )
+
+    data = load_run_report_data(db, run_id)
+    page = data["page_checks"][0]
+    assert page["word_count"] == 1250
+    assert page["estimated_reading_minutes"] == 7
+    assert page["images_broken"] == 1
+    assert page["images_missing_alt"] == 2
+    assert page["keyword_occurrences"] == 8
