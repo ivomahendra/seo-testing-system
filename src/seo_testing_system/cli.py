@@ -10,7 +10,7 @@ from seo_testing_system.config import APP_NAME
 from seo_testing_system.input.csv_reader import CSVValidationError, load_articles
 from seo_testing_system.reporting.txt_report import write_run_report
 from seo_testing_system.storage.database import initialize_database
-from seo_testing_system.storage.repository import create_run, finish_run
+from seo_testing_system.storage.repository import create_run, set_report_path
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -87,8 +87,8 @@ def main() -> int:
     if args.command == "report":
         output = args.output or f"reports/{args.run_id}.txt"
         try:
-            finish_run(args.db, args.run_id, report_path=output)
             destination = write_run_report(args.db, args.run_id, output, args.timezone)
+            set_report_path(args.db, args.run_id, str(destination))
         except (OSError, sqlite3.Error, ValueError, KeyError) as exc:
             logging.error("Gagal membuat laporan: %s", exc)
             return 2
