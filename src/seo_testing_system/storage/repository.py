@@ -57,8 +57,14 @@ def create_run(
             (identifier, now, locale, search_scope_pages, app_version),
         )
         connection.executemany(
-            "INSERT INTO run_articles (run_id, article_id) VALUES (?, ?)",
-            [(identifier, item.id) for item in articles],
+            """
+            INSERT INTO run_articles (run_id, article_id, title, url, keyword)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            [
+                (identifier, item.id, item.title, item.url, item.keyword)
+                for item in articles
+            ],
         )
     return identifier
 
@@ -169,9 +175,9 @@ def load_run_report_data(path: str | Path, run_id: str) -> dict:
             raise ValueError(f"Run tidak ditemukan: {run_id}")
         articles = connection.execute(
             """
-            SELECT a.* FROM articles AS a
-            JOIN run_articles AS ra ON ra.article_id = a.id
-            WHERE ra.run_id = ? ORDER BY a.id
+            SELECT ra.article_id AS id, ra.title, ra.url, ra.keyword
+            FROM run_articles AS ra
+            WHERE ra.run_id = ? ORDER BY ra.article_id
             """,
             (run_id,),
         ).fetchall()
