@@ -133,10 +133,10 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
     )
     for status in ("FOUND", "NOT_FOUND_IN_SCOPE", "BLOCKED", "INCONCLUSIVE"):
         count = sum(item["status"] == status for item in observations)
-        lines.append("SERP {}: {}".format(status, count))
+        lines.append(f"SERP {status}: {count}")
     for status in ("PASS", "FAIL", "PAGE_ERROR", "INCONCLUSIVE"):
         count = sum(item["status"] == status for item in page_checks)
-        lines.append("PAGE QA {}: {}".format(status, count))
+        lines.append(f"PAGE QA {status}: {count}")
 
     return "\n".join(lines)
 
