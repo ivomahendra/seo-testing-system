@@ -48,7 +48,7 @@ Decisions agreed for the MVP. Revisit only with evidence or an explicit scope ch
 
 ## TD-007 — Manual, one-off execution
 
-**Decision:** The operator starts each run manually; no scheduler in the MVP. SERP inspection is human-assisted through the default browser.
+**Decision:** The operator starts each run manually; no scheduler in the MVP. SERP queries for every article in the run are opened sequentially in the default browser, with a configurable 30-second inspection delay by default. The operator confirms each observation.
 
 ## TD-008 — CSV input, SQLite history, TXT reports
 
@@ -87,3 +87,11 @@ Decisions agreed for the MVP. Revisit only with evidence or an explicit scope ch
 **Decision:** Normalize scheme/host case and non-root trailing slash only.
 
 **Reason:** Avoid falsely treating different paths, query strings, or domains as the same result. A different candidate URL is INCONCLUSIVE until redirect/canonical evidence is handled separately.
+
+## TD-014 — Sequential SERP inspection delay
+
+**Decision:** Open one query at a time and wait 30 seconds by default before requesting the operator's observation. Expose `--delay-seconds` to configure the delay or set it to zero.
+
+**Reason:** Provide a predictable reading/inspection window while keeping SERP classification under human control.
+
+**Constraint:** The delay is not a simulated visit, dwell-time signal, or ranking manipulation. It is only an operator inspection interval. Each completed observation is saved immediately; q at any prompt pauses the run safely.
