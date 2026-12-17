@@ -105,7 +105,10 @@ def main() -> int:
             return 2
         logging.info("Observasi baru tersimpan: %d.", saved)
         if stopped:
-            logging.info("Run dihentikan sebelum seluruh query selesai; jalankan kembali untuk melanjutkan.")
+            logging.info(
+                "Run dihentikan sebelum seluruh query selesai; "
+                "jalankan kembali untuk melanjutkan."
+            )
         else:
             logging.info("Seluruh query yang tersisa sudah diproses.")
         return 0
