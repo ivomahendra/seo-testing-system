@@ -22,10 +22,10 @@
 
 ## Phase 2 — Storage and reporting
 
-- [ ] Design and implement SQLite schema.
-- [ ] Persist articles, runs, search observations, and page checks.
-- [ ] Generate per-run TXT reports.
-- [ ] Add report fixtures and tests.
+- [x] Design and implement SQLite schema, including additive migration from the Phase 1 database.
+- [x] Persist article snapshots, runs, search observations, and page checks.
+- [x] Generate per-run TXT reports with local-time display and explicit limitations.
+- [x] Add persistence and report tests.
 
 ## Phase 3 — Search observation workflow
 

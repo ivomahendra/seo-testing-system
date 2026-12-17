@@ -1,4 +1,4 @@
-"""Command-line interface for the project foundation."""
+"""Command-line interface for local SEO test preparation and reports."""
 
 import argparse
 import logging
@@ -8,13 +8,15 @@ import sys
 from seo_testing_system import __version__
 from seo_testing_system.config import APP_NAME
 from seo_testing_system.input.csv_reader import CSVValidationError, load_articles
+from seo_testing_system.reporting.txt_report import write_run_report
 from seo_testing_system.storage.database import initialize_database
+from seo_testing_system.storage.repository import create_run, set_report_path
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="seo-test",
-        description=f"{APP_NAME} — validasi input dan siapkan database lokal.",
+        description=f"{APP_NAME} — validasi input, simpan run, dan buat laporan.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -22,8 +24,21 @@ def build_parser() -> argparse.ArgumentParser:
     validate = subparsers.add_parser("validate", help="Validasi file CSV artikel.")
     validate.add_argument("--input", required=True, help="Path file CSV.")
 
-    init_db = subparsers.add_parser("init-db", help="Buat database SQLite lokal.")
+    init_db = subparsers.add_parser("init-db", help="Buat atau perbarui database SQLite lokal.")
     init_db.add_argument("--db", default="data/seo_testing.db", help="Path database.")
+
+    start = subparsers.add_parser("create-run", help="Simpan artikel dan buat run manual.")
+    start.add_argument("--input", required=True, help="Path file CSV artikel.")
+    start.add_argument("--db", default="data/seo_testing.db", help="Path database.")
+    start.add_argument("--run-id", help="ID run opsional; dibuat otomatis jika tidak diisi.")
+    start.add_argument("--locale", default="id-ID", help="Locale pengamatan (default: id-ID).")
+    start.add_argument("--pages", type=int, default=10, help="Batas halaman SERP (1–10).")
+
+    report = subparsers.add_parser("report", help="Buat laporan TXT dari run tersimpan.")
+    report.add_argument("--db", default="data/seo_testing.db", help="Path database.")
+    report.add_argument("--run-id", required=True, help="ID run yang akan dilaporkan.")
+    report.add_argument("--output", help="Path output TXT.")
+    report.add_argument("--timezone", default="Asia/Jakarta", help="Zona waktu tampilan.")
 
     return parser
 
@@ -49,6 +64,35 @@ def main() -> int:
             logging.error("Gagal menyiapkan database: %s", exc)
             return 2
         logging.info("Database siap: %s", args.db)
+        return 0
+
+    if args.command == "create-run":
+        try:
+            articles = load_articles(args.input)
+            initialize_database(args.db)
+            run_id = create_run(
+                args.db,
+                articles,
+                app_version=__version__,
+                locale=args.locale,
+                search_scope_pages=args.pages,
+                run_id=args.run_id,
+            )
+        except (CSVValidationError, OSError, sqlite3.Error, ValueError) as exc:
+            logging.error("Gagal membuat run: %s", exc)
+            return 2
+        logging.info("Run dibuat: %s (%d artikel).", run_id, len(articles))
+        return 0
+
+    if args.command == "report":
+        output = args.output or f"reports/{args.run_id}.txt"
+        try:
+            destination = write_run_report(args.db, args.run_id, output, args.timezone)
+            set_report_path(args.db, args.run_id, str(destination))
+        except (OSError, sqlite3.Error, ValueError, KeyError) as exc:
+            logging.error("Gagal membuat laporan: %s", exc)
+            return 2
+        logging.info("Laporan dibuat: %s", destination)
         return 0
 
     return 2
