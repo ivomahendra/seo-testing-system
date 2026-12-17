@@ -38,6 +38,7 @@ def load_articles(path: str | Path) -> list[Article]:
             raise CSVValidationError("CSV kosong atau header tidak ditemukan.")
 
         headers = [name.strip() for name in reader.fieldnames if name]
+        reader.fieldnames = headers
         missing = [column for column in REQUIRED_COLUMNS if column not in headers]
         if missing:
             raise CSVValidationError(f"Kolom wajib belum ada: {', '.join(missing)}")
