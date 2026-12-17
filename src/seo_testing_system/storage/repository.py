@@ -183,18 +183,20 @@ def load_run_report_data(path: str | Path, run_id: str) -> dict:
         ).fetchall()
         search = connection.execute(
             """
-            SELECT s.*, a.title AS article_title, a.url AS article_url, a.keyword
+            SELECT s.*, ra.title AS article_title, ra.url AS article_url, ra.keyword
             FROM search_observations AS s
-            JOIN articles AS a ON a.id = s.article_id
+            JOIN run_articles AS ra
+                ON ra.run_id = s.run_id AND ra.article_id = s.article_id
             WHERE s.run_id = ? ORDER BY s.id
             """,
             (run_id,),
         ).fetchall()
         pages = connection.execute(
             """
-            SELECT p.*, a.title AS article_title, a.url AS article_url, a.keyword
+            SELECT p.*, ra.title AS article_title, ra.url AS article_url, ra.keyword
             FROM page_checks AS p
-            JOIN articles AS a ON a.id = p.article_id
+            JOIN run_articles AS ra
+                ON ra.run_id = p.run_id AND ra.article_id = p.article_id
             WHERE p.run_id = ? ORDER BY p.id
             """,
             (run_id,),
