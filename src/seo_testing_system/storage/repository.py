@@ -1,8 +1,10 @@
 """Persistence helpers for articles, runs, and observations."""
 
 import sqlite3
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Iterator
 from uuid import uuid4
 
 from seo_testing_system.models import Article, SearchObservation
@@ -13,12 +15,17 @@ def utc_now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-def connect_database(path: str | Path) -> sqlite3.Connection:
-    """Open SQLite with foreign-key enforcement enabled."""
+@contextmanager
+def connect_database(path: str | Path) -> Iterator[sqlite3.Connection]:
+    """Open SQLite with foreign-key enforcement and guaranteed cleanup."""
     connection = sqlite3.connect(path)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
-    return connection
+    try:
+        with connection:
+            yield connection
+    finally:
+        connection.close()
 
 
 def create_run(
