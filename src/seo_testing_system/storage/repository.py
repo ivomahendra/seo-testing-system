@@ -1,10 +1,10 @@
 """Persistence helpers for articles, runs, and observations."""
 
+import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-import sqlite3
 from uuid import uuid4
 
 from seo_testing_system.models import Article, SearchObservation
