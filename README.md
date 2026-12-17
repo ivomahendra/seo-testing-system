@@ -63,7 +63,7 @@ seo-test report --db data/seo_testing.db --run-id RUN_ID
 
 Secara default laporan disimpan ke `reports/RUN_ID.txt` dan menggunakan zona waktu `Asia/Jakarta`. Gunakan `--output` atau `--timezone` untuk mengubahnya.
 
-Pada Phase 2, laporan dapat dibuat meskipun belum ada observasi pencarian atau page QA; bagian tersebut akan ditandai belum tersedia. Perintah ini menutup run sebagai `COMPLETED`. Tahap workflow berikutnya akan mengisi hasil observasi secara bertahap.
+Pada Phase 2, laporan dapat dibuat meskipun belum ada observasi pencarian atau page QA; bagian tersebut akan ditandai belum tersedia. Pembuatan laporan tidak otomatis menutup run: status tetap `RUNNING` sampai workflow pengujian benar-benar selesai pada fase integrasi.
 
 Database dan hasil pengujian bersifat lokal; jangan commit file database atau laporan.
 
