@@ -17,7 +17,7 @@ def _validate_url(value: str, row_number: int) -> str:
     try:
         parsed = urlsplit(value)
         hostname = parsed.hostname
-        parsed.port  # Access validates that a supplied port is numeric and in range.
+        _ = parsed.port  # Access validates that a supplied port is numeric and in range.
     except ValueError as exc:
         raise CSVValidationError(f"Baris {row_number}: format URL tidak valid.") from exc
     if parsed.scheme.lower() not in {"http", "https"} or not hostname:
