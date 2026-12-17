@@ -203,6 +203,7 @@ def save_page_check(
     word_count: int | None = None,
     estimated_reading_minutes: int | None = None,
     image_count: int | None = None,
+    images_broken: int | None = None,
     images_missing_alt: int | None = None,
     internal_link_count: int | None = None,
     external_link_count: int | None = None,
@@ -221,9 +222,9 @@ def save_page_check(
                 run_id, article_id, status, http_status, final_url, page_title,
                 canonical_url, content_detected, checked_at, error,
                 meta_description, h1_count, heading_outline, word_count,
-                estimated_reading_minutes, image_count, images_missing_alt,
+                estimated_reading_minutes, image_count, images_broken, images_missing_alt,
                 internal_link_count, external_link_count, keyword_occurrences, findings
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 run_id,
@@ -242,6 +243,7 @@ def save_page_check(
                 word_count,
                 estimated_reading_minutes,
                 image_count,
+                images_broken,
                 images_missing_alt,
                 internal_link_count,
                 external_link_count,
