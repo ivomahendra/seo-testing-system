@@ -152,7 +152,7 @@ def run_manual_capture(
             if (article["id"], query_type.value) in completed:
                 continue
             search_url = build_google_search_url(query_text, run["locale"])
-            output_fn("\\n" + "=" * 68)
+            output_fn("\n" + "=" * 68)
             output_fn(f"Artikel : {article['title']} ({article['id']})")
             output_fn(f"Jenis   : {query_type.value}")
             output_fn(f"Query   : {query_text}")
