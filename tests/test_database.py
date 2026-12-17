@@ -52,3 +52,57 @@ def test_initialize_database_migrates_phase_one_schema(tmp_path):
         }
     assert "report_path" in columns
     assert "run_articles" in tables
+
+
+def test_initialize_database_adds_phase_four_columns_to_existing_page_checks(tmp_path):
+    path = tmp_path / "phase-two.db"
+    with sqlite3.connect(path) as connection:
+        connection.executescript(
+            """
+            CREATE TABLE runs (
+                id TEXT PRIMARY KEY,
+                started_at TEXT NOT NULL,
+                completed_at TEXT,
+                locale TEXT NOT NULL DEFAULT 'id-ID',
+                search_scope_pages INTEGER NOT NULL DEFAULT 10,
+                status TEXT NOT NULL,
+                app_version TEXT NOT NULL,
+                report_path TEXT
+            );
+            CREATE TABLE articles (id TEXT PRIMARY KEY);
+            CREATE TABLE page_checks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                run_id TEXT NOT NULL REFERENCES runs(id),
+                article_id TEXT NOT NULL REFERENCES articles(id),
+                status TEXT NOT NULL,
+                http_status INTEGER,
+                final_url TEXT,
+                page_title TEXT,
+                canonical_url TEXT,
+                content_detected INTEGER,
+                checked_at TEXT NOT NULL,
+                error TEXT
+            );
+            """
+        )
+
+    initialize_database(path)
+
+    with sqlite3.connect(path) as connection:
+        columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(page_checks)")
+        }
+    assert {
+        "meta_description",
+        "h1_count",
+        "heading_outline",
+        "word_count",
+        "estimated_reading_minutes",
+        "image_count",
+        "images_broken",
+        "images_missing_alt",
+        "internal_link_count",
+        "external_link_count",
+        "keyword_occurrences",
+        "findings",
+    } <= columns
