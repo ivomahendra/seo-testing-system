@@ -36,7 +36,7 @@
 - [x] Resume interrupted runs by skipping already recorded article/query pairs.
 - [x] Apply conservative URL matching; differing candidates remain inconclusive.
 - [x] Track pages and organic listings actually inspected, with a maximum of ten pages.
-- [x] Test query generation, locale, URL matching, persistence, resume, and invalid run state.
+- [x] Test query generation, locale, URL matching, persistence, resume, delay, safe pause, invalid URL handling, and invalid run state.
 - [ ] Validate the workflow manually on a small sample of portfolio articles.
 
 ## Phase 4 — Article page QA
