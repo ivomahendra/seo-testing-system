@@ -37,11 +37,11 @@ def test_analysis_reports_missing_metadata_and_content():
     } <= set(result.findings)
 
 
-def test_analysis_does_not_flag_canonical_with_matching_host():
+def test_analysis_flags_canonical_with_different_host():
     snapshot = {
         "title": "Title", "canonical_url": "https://www.example.com/post/",
         "main_text": "A short article.", "headings": [], "heading_tags": [],
         "images": [], "links": [],
     }
     result = analyze_page_snapshot(snapshot, "https://example.com/post/", "short")
-    assert "CANONICAL_HOST_DIFFERS_FROM_TARGET" not in result.findings
+    assert "CANONICAL_HOST_DIFFERS_FROM_TARGET" in result.findings
