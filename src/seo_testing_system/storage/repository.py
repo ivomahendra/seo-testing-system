@@ -56,6 +56,10 @@ def create_run(
             """,
             (identifier, now, locale, search_scope_pages, app_version),
         )
+        connection.executemany(
+            "INSERT INTO run_articles (run_id, article_id) VALUES (?, ?)",
+            [(identifier, item.id) for item in articles],
+        )
     return identifier
 
 
@@ -165,20 +169,11 @@ def load_run_report_data(path: str | Path, run_id: str) -> dict:
             raise ValueError(f"Run tidak ditemukan: {run_id}")
         articles = connection.execute(
             """
-            SELECT DISTINCT a.*
-            FROM articles AS a
-            LEFT JOIN search_observations AS s
-                ON s.article_id = a.id AND s.run_id = ?
-            LEFT JOIN page_checks AS p
-                ON p.article_id = a.id AND p.run_id = ?
-            WHERE a.id IN (
-                SELECT article_id FROM search_observations WHERE run_id = ?
-                UNION
-                SELECT article_id FROM page_checks WHERE run_id = ?
-            )
-            ORDER BY a.id
+            SELECT a.* FROM articles AS a
+            JOIN run_articles AS ra ON ra.article_id = a.id
+            WHERE ra.run_id = ? ORDER BY a.id
             """,
-            (run_id, run_id, run_id, run_id),
+            (run_id,),
         ).fetchall()
         search = connection.execute(
             """
@@ -198,19 +193,6 @@ def load_run_report_data(path: str | Path, run_id: str) -> dict:
             """,
             (run_id,),
         ).fetchall()
-        # Runs created before any observation still need their input article list.
-        if not articles:
-            articles = connection.execute(
-                """
-                SELECT a.* FROM articles AS a
-                WHERE a.id IN (
-                    SELECT article_id FROM search_observations WHERE run_id = ?
-                    UNION SELECT article_id FROM page_checks WHERE run_id = ?
-                )
-                ORDER BY a.id
-                """,
-                (run_id, run_id),
-            ).fetchall()
     return {
         "run": dict(run),
         "articles": [dict(item) for item in articles],
