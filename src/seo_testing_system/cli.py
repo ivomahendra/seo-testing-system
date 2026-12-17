@@ -13,6 +13,7 @@ from seo_testing_system.reporting.txt_report import write_run_report
 from seo_testing_system.search.manual_capture import run_manual_capture
 from seo_testing_system.storage.database import initialize_database
 from seo_testing_system.storage.repository import create_run, set_report_path
+from seo_testing_system.workflow import run_workflow
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -57,6 +58,20 @@ def build_parser() -> argparse.ArgumentParser:
     page_qa.add_argument("--run-id", required=True, help="ID run yang akan diperiksa.")
     page_qa.add_argument("--headed", action="store_true", help="Tampilkan jendela Chromium.")
     page_qa.add_argument("--timeout-ms", type=int, default=30000, help="Timeout navigasi.")
+
+    workflow = subparsers.add_parser(
+        "workflow", help="Jalankan atau lanjutkan seluruh workflow SEO untuk satu run."
+    )
+    workflow.add_argument("--db", default="data/seo_testing.db", help="Path database.")
+    workflow.add_argument("--run-id", required=True, help="ID run yang akan diproses.")
+    workflow.add_argument("--report", help="Path output laporan TXT.")
+    workflow.add_argument("--no-open", action="store_true", help="Jangan buka browser SERP otomatis.")
+    workflow.add_argument(
+        "--delay-seconds", type=float, default=30, metavar="SECONDS",
+        help="Waktu pemeriksaan manual per query dalam detik (0–3600; default: 30).",
+    )
+    workflow.add_argument("--headed", action="store_true", help="Tampilkan jendela Chromium.")
+    workflow.add_argument("--timeout-ms", type=int, default=30000, help="Timeout navigasi.")
 
     report = subparsers.add_parser("report", help="Buat laporan TXT dari run tersimpan.")
     report.add_argument("--db", default="data/seo_testing.db", help="Path database.")
@@ -145,6 +160,26 @@ def main() -> int:
             return 2
         logging.info("Page QA tersimpan: %d; gagal/tidak lengkap: %d.", saved, failed)
         return 0 if failed == 0 else 1
+
+    if args.command == "workflow":
+        try:
+            result = run_workflow(
+                args.db, args.run_id, report_path=args.report,
+                open_browser=not args.no_open, delay_seconds=args.delay_seconds,
+                headless=not args.headed, timeout_ms=args.timeout_ms,
+            )
+        except KeyboardInterrupt:
+            logging.warning("Workflow dihentikan. Hasil yang sudah tersimpan tetap aman.")
+            return 130
+        except (OSError, sqlite3.Error, ValueError, RuntimeError) as exc:
+            logging.error("Workflow gagal: %s", exc)
+            return 2
+        logging.info(
+            "Workflow %s | SERP %d/%d query | Page QA tersimpan %d; gagal %d.",
+            result["status"], result["search_completed"], result["search_expected"],
+            result["page_saved"], result["page_failed"],
+        )
+        return 0 if result["status"] in {"COMPLETED", "PAUSED"} else 1
 
     if args.command == "report":
         output = args.output or f"reports/{args.run_id}.txt"
