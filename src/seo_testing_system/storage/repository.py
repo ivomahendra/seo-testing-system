@@ -4,7 +4,7 @@ import sqlite3
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Iterator
+from collections.abc import Iterator
 from uuid import uuid4
 
 from seo_testing_system.models import Article, SearchObservation
