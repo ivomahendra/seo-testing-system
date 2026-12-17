@@ -1,0 +1,65 @@
+# Development Roadmap
+
+## Phase 0 — Documentation baseline
+
+- [x] Confirm project purpose and ownership scope.
+- [x] Confirm one primary keyword per article.
+- [x] Confirm manual execution.
+- [x] Define Indonesia-oriented search configuration.
+- [x] Define maximum ten-page observation scope.
+- [x] Define statuses and measurement caveats.
+- [x] Document initial architecture and decisions.
+
+## Phase 1 — Project foundation
+
+- [ ] Add Python package and CLI entry point.
+- [ ] Add dependency and development configuration.
+- [ ] Add CSV example and strict input validation.
+- [ ] Add typed domain models and status enums.
+- [ ] Add logging and configuration handling.
+- [ ] Add unit-test and lint setup.
+
+## Phase 2 — Storage and reporting
+
+- [ ] Design and implement SQLite schema.
+- [ ] Persist articles, runs, search observations, and page checks.
+- [ ] Generate per-run TXT reports.
+- [ ] Add report fixtures and tests.
+
+## Phase 3 — Search observation workflow
+
+- [ ] Define search adapter interface.
+- [ ] Implement query construction for title, URL diagnostic, and keyword.
+- [ ] Implement compliant manual/human-confirmed SERP capture workflow.
+- [ ] Evaluate whether automated Google collection is permitted before implementing it.
+- [ ] Implement conservative organic-result classification and URL matching.
+- [ ] Implement page/position calculation and ten-page scope tracking.
+- [ ] Test blocked, incomplete, malformed, and ambiguous SERP cases.
+
+## Phase 4 — Article page QA
+
+- [ ] Add Playwright Chromium lifecycle.
+- [ ] Use isolated browser contexts.
+- [ ] Check navigation, HTTP response, title, canonical URL, and main content.
+- [ ] Add basic rendering and image checks.
+- [ ] Add controlled fixture-based browser tests.
+
+## Phase 5 — Integration and quality
+
+- [ ] Integrate manual run workflow.
+- [ ] Preserve partial results after failures.
+- [ ] Verify report correctness end to end.
+- [ ] Document Fedora setup and usage.
+- [ ] Review privacy, data retention, and operational safeguards.
+
+## Phase 6 — Possible future enhancements
+
+- [ ] Optional Search Console URL Inspection integration for verified properties.
+- [ ] Historical position comparison and trend summaries.
+- [ ] HTML or CSV report export.
+- [ ] Optional local AI for qualitative content diagnostics.
+- [ ] Optional multi-locale runs as separate observations.
+
+## Release gate
+
+Do not call the MVP complete until input validation, persistence, status semantics, reporting, browser QA, and the compliant search-observation path have automated tests and documented limitations.
