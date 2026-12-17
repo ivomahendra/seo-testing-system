@@ -72,3 +72,16 @@ def test_foreign_keys_are_enforced(tmp_path):
     initialize_database(db)
     with pytest.raises(sqlite3.IntegrityError):
         save_page_check(db, "missing-run", "missing-article", status="PASS")
+
+
+def test_run_article_metadata_is_an_immutable_snapshot(tmp_path):
+    db = tmp_path / "seo.db"
+    initialize_database(db)
+    original = sample_article()
+    run_id = create_run(db, [original], app_version="0.1.0")
+    changed = Article("article-1", "Judul diperbarui", "https://example.com/new/", "keyword baru")
+    create_run(db, [changed], app_version="0.1.0")
+
+    data = load_run_report_data(db, run_id)
+    assert data["articles"][0]["title"] == "Judul artikel"
+    assert data["articles"][0]["url"] == "https://example.com/post/"
