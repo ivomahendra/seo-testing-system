@@ -113,6 +113,16 @@ def _require_run_article(
     connection: sqlite3.Connection, run_id: str, article_id: str
 ) -> None:
     """Ensure an observation belongs to the article snapshot for this run."""
+    run_exists = connection.execute(
+        "SELECT 1 FROM runs WHERE id = ?", (run_id,)
+    ).fetchone()
+    article_exists = connection.execute(
+        "SELECT 1 FROM articles WHERE id = ?", (article_id,)
+    ).fetchone()
+    # Let SQLite enforce foreign keys for unknown runs or articles.
+    if run_exists is None or article_exists is None:
+        return
+
     row = connection.execute(
         "SELECT 1 FROM run_articles WHERE run_id = ? AND article_id = ?",
         (run_id, article_id),
