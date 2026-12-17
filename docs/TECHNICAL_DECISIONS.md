@@ -87,3 +87,20 @@ Decisions agreed for the MVP. Revisit only with evidence or an explicit scope ch
 **Decision:** Normalize scheme/host case and non-root trailing slash only.
 
 **Reason:** Avoid falsely treating different paths, query strings, or domains as the same result. A different candidate URL is INCONCLUSIVE until redirect/canonical evidence is handled separately.
+
+
+## TD-014 — Ephemeral Playwright context per article
+
+**Decision:** Use Playwright with Chromium for direct QA of owned or explicitly authorized article URLs. Create a fresh non-persistent browser context for each article and close it immediately after inspection.
+
+**Reason:** Prevent cookies and browser storage from leaking between article checks without using the user's personal browser profile.
+
+**Constraint:** This only clears local context state. It does not delete server-side access logs, Google-side records, or other remote telemetry. Do not automate Google SERP collection through this page-QA workflow.
+
+## TD-015 — Deterministic content analysis; no artificial dwell time
+
+**Decision:** Extract the article's main text in memory and calculate structural/content signals, including word count and estimated reading time at 200 words per minute. Persist metrics and findings, not the full article body.
+
+**Reason:** Provide reproducible article diagnostics without adding a local AI dependency or retaining unnecessary page content.
+
+**Constraint:** Estimated reading time is not a 10–15 minute browser wait. Do not simulate human visits, scrolling, or dwell time to influence search rankings or traffic metrics.
