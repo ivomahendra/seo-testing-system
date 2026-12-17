@@ -16,6 +16,11 @@ def _local_time(value: str | None, timezone: str) -> str:
     return parsed.astimezone(ZoneInfo(timezone)).strftime("%Y-%m-%d %H:%M:%S %Z")
 
 
+def _display(item: dict, key: str) -> str:
+    value = item.get(key)
+    return str(value) if value is not None else "-"
+
+
 def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
     """Render a report snapshot without performing database or network I/O."""
     run = data["run"]
@@ -75,16 +80,16 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
                 f"Final URL    : {item['final_url'] or '-'}",
                 f"Title        : {item['page_title'] or '-'}",
                 f"Canonical    : {item['canonical_url'] or '-'}",
-                f"Meta desc.   : {item.get('meta_description') or '-'}",
-                f"Jumlah H1    : {item.get('h1_count') if item.get('h1_count') is not None else '-'}",
-                f"Jumlah kata  : {item.get('word_count') if item.get('word_count') is not None else '-'}",
-                f"Estimasi baca: {item.get('estimated_reading_minutes') if item.get('estimated_reading_minutes') is not None else '-'} menit",
-                f"Gambar       : {item.get('image_count') if item.get('image_count') is not None else '-'}",
-                f"Gambar rusak : {item.get('images_broken') if item.get('images_broken') is not None else '-'}",
-                f"Gambar tanpa alt: {item.get('images_missing_alt') if item.get('images_missing_alt') is not None else '-'}",
-                f"Internal link: {item.get('internal_link_count') if item.get('internal_link_count') is not None else '-'}",
-                f"External link: {item.get('external_link_count') if item.get('external_link_count') is not None else '-'}",
-                f"Keyword count: {item.get('keyword_occurrences') if item.get('keyword_occurrences') is not None else '-'}",
+                f"Meta desc.: {_display(item, 'meta_description')}"
+                f"Jumlah H1: {_display(item, 'h1_count')}"
+                f"Jumlah kata: {_display(item, 'word_count')}"
+                f"Estimasi baca: {_display(item, 'estimated_reading_minutes')}"
+                f"Gambar: {_display(item, 'image_count')}"
+                f"Gambar rusak: {_display(item, 'images_broken')}"
+                f"Tanpa alt: {_display(item, 'images_missing_alt')}"
+                f"Internal link: {_display(item, 'internal_link_count')}"
+                f"External link: {_display(item, 'external_link_count')}"
+                f"Keyword count: {_display(item, 'keyword_occurrences')}"
                 f"Heading      : {item.get('heading_outline') or '-'}",
                 f"Temuan       : {item.get('findings') or '-'}",
                 "Konten ada   : "
