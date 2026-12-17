@@ -97,3 +97,31 @@ def test_set_report_path_does_not_complete_run(tmp_path):
     data = load_run_report_data(db, run_id)
     assert data["run"]["status"] == "RUNNING"
     assert data["run"]["report_path"] == "reports/interim.txt"
+
+
+def test_search_observation_requires_article_in_run_snapshot(tmp_path):
+    db = tmp_path / "seo.db"
+    initialize_database(db)
+    create_run(db, [sample_article()], app_version="0.1.0", run_id="run-1")
+    other = Article("article-2", "Artikel lain", "https://example.com/other/", "lain")
+    create_run(db, [other], app_version="0.1.0", run_id="run-2")
+    observation = SearchObservation(
+        article_id="article-2",
+        query_type=QueryType.PRIMARY_KEYWORD,
+        query_text="lain",
+        status=ObservationStatus.NOT_FOUND_IN_SCOPE,
+    )
+
+    with pytest.raises(ValueError, match="tidak termasuk dalam run"):
+        save_search_observation(db, "run-1", observation)
+
+
+def test_page_check_requires_article_in_run_snapshot(tmp_path):
+    db = tmp_path / "seo.db"
+    initialize_database(db)
+    create_run(db, [sample_article()], app_version="0.1.0", run_id="run-1")
+    other = Article("article-2", "Artikel lain", "https://example.com/other/", "lain")
+    create_run(db, [other], app_version="0.1.0", run_id="run-2")
+
+    with pytest.raises(ValueError, match="tidak termasuk dalam run"):
+        save_page_check(db, "run-1", "article-2", status="PASS")
