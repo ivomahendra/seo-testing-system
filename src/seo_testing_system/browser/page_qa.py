@@ -5,7 +5,11 @@ import logging
 from datetime import UTC, datetime
 
 from seo_testing_system.browser.content_analysis import analyze_page_snapshot
-from seo_testing_system.storage.repository import load_run_articles, save_page_check
+from seo_testing_system.storage.repository import (
+    load_page_checked_article_ids,
+    load_run_articles,
+    save_page_check,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -43,6 +47,18 @@ def run_page_qa(
     timeout_ms: int = 30_000,
 ) -> tuple[int, int]:
     """Inspect each run article in a fresh ephemeral browser context."""
+    articles = load_run_articles(database_path, run_id)
+    if not articles:
+        raise ValueError(f"Run {run_id!r} tidak memiliki artikel.")
+
+    checked_ids = load_page_checked_article_ids(database_path, run_id)
+    pending_articles = [
+        article for article in articles if article["article_id"] not in checked_ids
+    ]
+    if not pending_articles:
+        LOGGER.info("Semua artikel sudah memiliki hasil page QA; tidak ada yang diulang.")
+        return 0, 0
+
     try:
         from playwright.sync_api import sync_playwright
     except ImportError as exc:
@@ -51,16 +67,12 @@ def run_page_qa(
             "lalu: playwright install chromium"
         ) from exc
 
-    articles = load_run_articles(database_path, run_id)
-    if not articles:
-        raise ValueError(f"Run {run_id!r} tidak memiliki artikel.")
-
     saved = 0
     failed = 0
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=headless)
         try:
-            for article in articles:
+            for article in pending_articles:
                 checked_at = _checked_at()
                 context = None
                 try:

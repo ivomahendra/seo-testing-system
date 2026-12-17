@@ -294,3 +294,13 @@ def load_run_report_data(path: str | Path, run_id: str) -> dict:
         "search_observations": [dict(item) for item in search],
         "page_checks": [dict(item) for item in pages],
     }
+
+
+def load_page_checked_article_ids(path: str | Path, run_id: str) -> set[str]:
+    """Return article IDs that already have a persisted page QA result."""
+    with connect_database(path) as connection:
+        rows = connection.execute(
+            "SELECT DISTINCT article_id FROM page_checks WHERE run_id = ?",
+            (run_id,),
+        ).fetchall()
+    return {str(row["article_id"]) for row in rows}

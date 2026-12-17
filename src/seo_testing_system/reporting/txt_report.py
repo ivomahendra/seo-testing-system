@@ -114,6 +114,30 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
             "",
         ]
     )
+    checked_articles = {item["article_id"] for item in page_checks}
+    lines.extend(
+        [
+            "CAKUPAN WORKFLOW",
+            "-" * 52,
+            "Query belum dicatat: {}".format(
+                max(0, len(data["articles"]) * 3 - len(observations))
+            ),
+            "Artikel belum diperiksa page QA: {}".format(
+                max(0, len(data["articles"]) - len(checked_articles))
+            ),
+            "NOT_FOUND_IN_SCOPE bukan bukti NOT_INDEXED.",
+            "BLOCKED berarti pencarian terhalang, bukan tidak ditemukan.",
+            "PAGE_ERROR menunjukkan pemeriksaan teknis gagal.",
+            "",
+        ]
+    )
+    for status in ("FOUND", "NOT_FOUND_IN_SCOPE", "BLOCKED", "INCONCLUSIVE"):
+        count = sum(item["status"] == status for item in observations)
+        lines.append(f"SERP {status}: {count}")
+    for status in ("PASS", "FAIL", "PAGE_ERROR", "INCONCLUSIVE"):
+        count = sum(item["status"] == status for item in page_checks)
+        lines.append(f"PAGE QA {status}: {count}")
+
     return "\n".join(lines)
 
 
