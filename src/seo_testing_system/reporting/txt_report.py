@@ -80,6 +80,7 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
                 f"Jumlah kata  : {item.get('word_count') if item.get('word_count') is not None else '-'}",
                 f"Estimasi baca: {item.get('estimated_reading_minutes') if item.get('estimated_reading_minutes') is not None else '-'} menit",
                 f"Gambar       : {item.get('image_count') if item.get('image_count') is not None else '-'}",
+                f"Gambar rusak : {item.get('images_broken') if item.get('images_broken') is not None else '-'}",
                 f"Gambar tanpa alt: {item.get('images_missing_alt') if item.get('images_missing_alt') is not None else '-'}",
                 f"Internal link: {item.get('internal_link_count') if item.get('internal_link_count') is not None else '-'}",
                 f"External link: {item.get('external_link_count') if item.get('external_link_count') is not None else '-'}",
