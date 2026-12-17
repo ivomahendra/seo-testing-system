@@ -29,6 +29,9 @@ CREATE TABLE IF NOT EXISTS runs (
 CREATE TABLE IF NOT EXISTS run_articles (
     run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
     article_id TEXT NOT NULL REFERENCES articles(id),
+    title TEXT NOT NULL,
+    url TEXT NOT NULL,
+    keyword TEXT NOT NULL,
     PRIMARY KEY (run_id, article_id)
 );
 
