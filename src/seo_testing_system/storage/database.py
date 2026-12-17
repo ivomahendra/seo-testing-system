@@ -77,7 +77,8 @@ def initialize_database(path: str | Path) -> None:
     """Create tables and safely add columns/tables to an existing Phase 1 DB."""
     db_path = Path(path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(db_path) as connection:
+    connection = sqlite3.connect(db_path)
+    try:
         connection.execute("PRAGMA foreign_keys = ON")
         connection.executescript(SCHEMA)
         columns = {
@@ -85,3 +86,5 @@ def initialize_database(path: str | Path) -> None:
         }
         if "report_path" not in columns:
             connection.execute("ALTER TABLE runs ADD COLUMN report_path TEXT")
+    finally:
+        connection.close()
