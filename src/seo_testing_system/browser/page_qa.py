@@ -3,6 +3,7 @@
 import json
 import logging
 from datetime import UTC, datetime
+
 from seo_testing_system.browser.content_analysis import analyze_page_snapshot
 from seo_testing_system.storage.repository import load_run_articles, save_page_check
 
