@@ -30,6 +30,10 @@ def test_loads_valid_articles(tmp_path):
             "http:// atau https://",
         ),
         (
+            "id,title,url,keyword\na,Judul,https://example.com:bad,kunci\n",
+            "format URL tidak valid",
+        ),
+        (
             "id,title,url,keyword\na,Judul,https://example.com,kunci\na,Lain,https://example.com/b,kunci2\n",
             "duplikat",
         ),
@@ -44,7 +48,7 @@ def test_rejects_invalid_csv(tmp_path, content, message):
 def test_strips_header_whitespace(tmp_path):
     path = write_csv(
         tmp_path,
-        ' id , title , url , keyword \\na-1,Judul,https://example.com,kunci\\n',
+        ' id , title , url , keyword \na-1,Judul,https://example.com,kunci\n',
     )
     assert load_articles(path)[0].id == "a-1"
 
