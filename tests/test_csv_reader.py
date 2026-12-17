@@ -41,6 +41,14 @@ def test_rejects_invalid_csv(tmp_path, content, message):
         load_articles(path)
 
 
+def test_strips_header_whitespace(tmp_path):
+    path = write_csv(
+        tmp_path,
+        ' id , title , url , keyword \\na-1,Judul,https://example.com,kunci\\n',
+    )
+    assert load_articles(path)[0].id == "a-1"
+
+
 def test_rejects_empty_csv(tmp_path):
     path = write_csv(tmp_path, "id,title,url,keyword\n")
     with pytest.raises(CSVValidationError, match="tidak berisi artikel"):
