@@ -41,16 +41,7 @@ def test_tesseract_adapter_reports_timeout(tmp_path, monkeypatch):
         extract_ocr_text(image)
 
 
-def test_ollama_vision_client_sends_image_only_to_local_endpoint(tmp_path, monkeypatch):
-    image = tmp_path / "capture.png"
-    image.write_bytes(b"local screenshot bytes")
-    response_body = {
-        "message": {"content": json.dumps({
-            "page_type": "SERP", "results": [], "complete": False, "notes": ""
-        })}
-    }
-    calls = {}
-
+def _fake_response(body):
     class FakeResponse:
         def __enter__(self):
             return self
@@ -59,13 +50,30 @@ def test_ollama_vision_client_sends_image_only_to_local_endpoint(tmp_path, monke
             return None
 
         def read(self):
-            return json.dumps(response_body).encode("utf-8")
+            return json.dumps(body).encode("utf-8")
+    return FakeResponse()
+
+
+def _valid_analysis():
+    return {
+        "page_type": "SERP", "results": [], "complete": False, "notes": ""
+    }
+
+
+def test_ollama_vision_client_sends_image_only_to_local_endpoint(tmp_path, monkeypatch):
+    image = tmp_path / "capture.png"
+    image.write_bytes(b"local screenshot bytes")
+    response_body = {
+        "done": True, "done_reason": "stop",
+        "message": {"content": json.dumps(_valid_analysis())},
+    }
+    calls = {}
 
     def fake_urlopen(request, timeout):
         calls["url"] = request.full_url
         calls["timeout"] = timeout
         calls["payload"] = json.loads(request.data.decode("utf-8"))
-        return FakeResponse()
+        return _fake_response(response_body)
 
     monkeypatch.setattr(
         "seo_testing_system.search.vision_analyzer.urllib.request.urlopen", fake_urlopen
@@ -76,3 +84,60 @@ def test_ollama_vision_client_sends_image_only_to_local_endpoint(tmp_path, monke
     assert calls["payload"]["model"] == "qwen3-vl:4b"
     assert calls["payload"]["messages"][1]["images"]
     assert calls["timeout"] == 600
+
+
+@pytest.mark.parametrize("url", [
+    "https://example.com:11434", "http://192.168.1.10:11434",
+    "http://user:pass@127.0.0.1:11434", "ftp://localhost:11434",
+])
+def test_ollama_vision_client_rejects_non_loopback_endpoint(tmp_path, monkeypatch, url):
+    image = tmp_path / "capture.png"
+    image.write_bytes(b"image")
+    called = False
+
+    def forbidden(*args, **kwargs):
+        nonlocal called
+        called = True
+        raise AssertionError("network request must not be made")
+
+    monkeypatch.setattr(
+        "seo_testing_system.search.vision_analyzer.urllib.request.urlopen", forbidden
+    )
+    with pytest.raises(ValueError, match="loopback"):
+        analyze_screenshot(image, "OCR", ollama_url=url)
+    assert not called
+
+
+@pytest.mark.parametrize("done,reason", [(False, "stop"), (True, "length")])
+def test_ollama_rejects_incomplete_generation(tmp_path, monkeypatch, done, reason):
+    image = tmp_path / "capture.png"
+    image.write_bytes(b"image")
+    body = {"done": done, "done_reason": reason,
+            "message": {"content": json.dumps(_valid_analysis())}}
+    monkeypatch.setattr(
+        "seo_testing_system.search.vision_analyzer.urllib.request.urlopen",
+        lambda *args, **kwargs: _fake_response(body),
+    )
+    with pytest.raises(RuntimeError, match="tidak selesai atau terpotong"):
+        analyze_screenshot(image, "OCR")
+
+
+@pytest.mark.parametrize("analysis", [
+    {"page_type": "INVALID", "results": [], "complete": False, "notes": ""},
+    {"page_type": "SERP", "results": "not-a-list", "complete": True, "notes": ""},
+    {"page_type": "SERP", "results": [{"title": "x", "visible_url": "",
+     "is_organic": "yes", "confidence": 0.9}], "complete": True, "notes": ""},
+    {"page_type": "SERP", "results": [{"title": "x", "visible_url": "",
+     "is_organic": True, "confidence": 1.5}], "complete": True, "notes": ""},
+])
+def test_ollama_rejects_invalid_analysis_schema(tmp_path, monkeypatch, analysis):
+    image = tmp_path / "capture.png"
+    image.write_bytes(b"image")
+    body = {"done": True, "done_reason": "stop",
+            "message": {"content": json.dumps(analysis)}}
+    monkeypatch.setattr(
+        "seo_testing_system.search.vision_analyzer.urllib.request.urlopen",
+        lambda *args, **kwargs: _fake_response(body),
+    )
+    with pytest.raises(RuntimeError, match="Respons VLM tidak valid"):
+        analyze_screenshot(image, "OCR")
