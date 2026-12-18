@@ -1,15 +1,44 @@
+# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
-.venv/
-venv/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+.venv/
+venv/
 .coverage
 htmlcov/
-data/*.db
-data/*.db-*
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local runtime data
+data/*
+!data/.gitkeep
 data/evidence/
-reports/
-*.log
+reports/*
+!reports/.gitkeep
+logs/*
+!logs/.gitkeep
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+
+# Browser profiles and artifacts
+.browser/
+browser-data/
+playwright/.cache/
+test-results/
+playwright-report/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+*.swp
