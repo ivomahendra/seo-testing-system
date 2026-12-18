@@ -84,7 +84,7 @@ def _display_url(value: str) -> str:
         return value
     parts = re.split(r"\s*[›»→]\s*", value)
     if len(parts) > 1:
-        host = parts[0].strip().removeprefix("www.")
+        host = parts[0].strip()
         if "." in host:
             return "https://" + host + "/" + "/".join(part.strip("/") for part in parts[1:])
     return "https://" + value.lstrip("/")
@@ -99,7 +99,7 @@ def _ocr_supports_result(result: dict, ocr_text: str) -> bool:
         return title_ok
     parsed = urlsplit(_display_url(visible_url))
     host = normalize_text(parsed.hostname or "")
-    path_tokens = [normalize_text(part) for part in parsed.path.split("/") if len(part) > 2]
+    path_tokens = [normalize_text(part) for part in parsed.path.split("/") if part]
     url_ok = bool(host) and host in recognized and all(token in recognized for token in path_tokens)
     return title_ok and url_ok
 

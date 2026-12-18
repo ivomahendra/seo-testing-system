@@ -39,9 +39,9 @@ class GuestSerpSession:
                 self._context.new_page()
             self._context.pages[0].goto("about:blank")
             return self
-        except Exception:
+        except Exception as exc:
             self._cleanup()
-            raise
+            raise RuntimeError(f"Gagal membuka Chromium Guest: {exc}") from exc
 
     def wait_for_search(self, expected_query: str, timeout_seconds: int = 600,
                         expected_start: int = 0):
@@ -75,7 +75,10 @@ class GuestSerpSession:
     def screenshot(self, page, destination: str | Path) -> Path:
         path = Path(destination)
         path.parent.mkdir(parents=True, exist_ok=True)
-        page.screenshot(path=str(path), full_page=True, animations="disabled")
+        try:
+            page.screenshot(path=str(path), full_page=True, animations="disabled")
+        except Exception as exc:
+            raise RuntimeError(f"Gagal mengambil screenshot SERP: {exc}") from exc
         return path
 
     def _cleanup(self):

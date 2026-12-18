@@ -15,13 +15,16 @@ def extract_ocr_text(image_path: str | Path, *, language: str = "ind+eng") -> tu
             "Tesseract OCR belum terpasang. Arch Linux: sudo pacman -S tesseract "
             "tesseract-data-ind tesseract-data-eng."
         )
-    completed = subprocess.run(
-        [executable, str(image_path), "stdout", "-l", language, "tsv"],
-        check=False,
-        capture_output=True,
-        text=True,
-        timeout=90,
-    )
+    try:
+        completed = subprocess.run(
+            [executable, str(image_path), "stdout", "-l", language, "tsv"],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("Tesseract OCR melewati batas waktu 90 detik.") from exc
     if completed.returncode != 0:
         raise RuntimeError(f"Tesseract gagal: {completed.stderr.strip()[:500]}")
     rows = csv.DictReader(io.StringIO(completed.stdout), delimiter="\t")

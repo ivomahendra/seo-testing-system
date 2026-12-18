@@ -62,7 +62,7 @@ def run_manual_capture(
             output_fn(f"Progres: query tersisa {index}/{len(pending)} ({total} total)")
             output_fn(f"Artikel: {article['title']} ({article['id']})")
             output_fn(f"Jenis  : {query_type.value}")
-            output_fn("Masukkan query berikut secara manual di Chromium Guest:")
+            output_fn("Buka google.co.id di Chromium Guest, lalu masukkan query berikut secara manual:")
             output_fn(query_text)
             if input_fn("Tekan Enter untuk menunggu SERP, atau q untuk jeda: ").strip().lower() == "q":
                 return saved, True
