@@ -31,6 +31,14 @@ def test_google_url_uses_indonesia_locale():
     assert params["num"] == ["10"] and params["q"] == ['"Judul"']
 
 
+def test_locale_configuration_separates_language_and_country():
+    from seo_testing_system.search.search_url import build_search_configuration
+
+    config = build_search_configuration("en-US")
+    assert config["hl"] == "en"
+    assert config["gl"] == "us"
+
+
 def test_normalize_query_ignores_google_quote_encoding():
     assert normalize_query('"Judul Artikel"') == normalize_query("Judul Artikel")
 

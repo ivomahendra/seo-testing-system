@@ -3,7 +3,7 @@
 import re
 from urllib.parse import urlencode
 
-from seo_testing_system.config import DEFAULT_GOOGLE_DOMAIN
+from seo_testing_system.config import DEFAULT_COUNTRY, DEFAULT_GOOGLE_DOMAIN
 
 
 def normalize_query(value: str) -> str:
@@ -13,8 +13,12 @@ def normalize_query(value: str) -> str:
 
 def build_search_configuration(locale: str = "id-ID", max_pages: int = 10) -> dict[str, str | int]:
     """Return the exact supported search parameters recorded for a run."""
-    language = "id" if locale.lower().startswith("id") else locale.split("-", 1)[0]
-    country = "id" if language == "id" else language
+    parts = [part for part in re.split(r"[-_]", locale.strip()) if part]
+    language = parts[0].lower() if parts else "id"
+    country = next(
+        (part.lower() for part in reversed(parts[1:]) if len(part) == 2 and part.isalpha()),
+        DEFAULT_COUNTRY,
+    )
     return {
         "google_domain": DEFAULT_GOOGLE_DOMAIN,
         "locale": locale,
