@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 from seo_testing_system.browser.content_analysis import analyze_page_snapshot
 from seo_testing_system.storage.repository import (
-    load_page_checked_article_ids,
+    load_page_completed_article_ids,
     load_run_articles,
     save_page_check,
 )
@@ -79,7 +79,7 @@ def run_page_qa(
     if not articles:
         raise ValueError(f"Run {run_id!r} tidak memiliki artikel.")
 
-    checked_ids = load_page_checked_article_ids(database_path, run_id)
+    checked_ids = load_page_completed_article_ids(database_path, run_id)
     pending_articles = [
         article for article in articles if article["article_id"] not in checked_ids
     ]
