@@ -49,3 +49,33 @@ def test_create_run_cli_persists_validated_csv(tmp_path, monkeypatch):
             "SELECT status FROM runs WHERE id='cli-run'"
         ).fetchone()
     assert row == ("RUNNING",)
+
+
+def test_workflow_cli_returns_failure_when_page_qa_has_failures(monkeypatch):
+    monkeypatch.setattr("seo_testing_system.cli.run_workflow", lambda *args, **kwargs: {
+        "status": "COMPLETED",
+        "search_saved": 3,
+        "search_completed": 3,
+        "search_expected": 3,
+        "page_saved": 2,
+        "page_failed": 1,
+    })
+    monkeypatch.setattr(sys, "argv", [
+        "seo-test", "workflow", "--db", "test.db", "--run-id", "run-failed-page"
+    ])
+    assert main() == 1
+
+
+def test_workflow_cli_returns_success_when_paused_without_failures(monkeypatch):
+    monkeypatch.setattr("seo_testing_system.cli.run_workflow", lambda *args, **kwargs: {
+        "status": "PAUSED",
+        "search_saved": 1,
+        "search_completed": 1,
+        "search_expected": 3,
+        "page_saved": 0,
+        "page_failed": 0,
+    })
+    monkeypatch.setattr(sys, "argv", [
+        "seo-test", "workflow", "--db", "test.db", "--run-id", "run-paused"
+    ])
+    assert main() == 0
