@@ -38,6 +38,13 @@ def run_manual_capture(
     run = data["run"]
     if run["status"] != "RUNNING":
         raise ValueError(f"Run harus berstatus RUNNING, bukan {run['status']}.")
+    if any(item["status"] == ObservationStatus.BLOCKED.value
+           for item in data["search_observations"]):
+        output_fn(
+            "Run ini sudah memiliki observasi BLOCKED. Pencarian tidak dilanjutkan; "
+            "buat run baru hanya setelah akses Google pulih."
+        )
+        return 0, True
     completed = {(item["article_id"], item["query_type"]) for item in data["search_observations"]}
     total = len(data["articles"]) * len(QueryType)
     pending = [
