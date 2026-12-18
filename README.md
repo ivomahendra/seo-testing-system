@@ -29,6 +29,19 @@ Aplikasi lokal untuk observasi visibilitas artikel di Google Search dan pengecek
 - Git
 - Playwright + Chromium untuk page QA dan browser integration tests.
 
+## Menyiapkan Fedora
+
+Pada Fedora, pasang Python, pip, dan Git melalui DNF:
+
+```bash
+sudo dnf install python3 python3-pip git
+python3 --version
+```
+
+Pastikan Python yang dipanggil adalah versi 3.12 atau lebih baru. Setelah itu lanjutkan instalasi development di bawah ini. Perintah instalasi project menggunakan virtual environment sehingga dependensi aplikasi tidak dipasang ke Python sistem.
+
+Untuk page QA, unduh Chromium melalui `playwright install chromium`. Jika Chromium melaporkan shared library sistem yang belum tersedia, cari paket Fedora pemilik library tersebut dengan `dnf provides '*/nama-library.so'`, lalu pasang paket yang sesuai menggunakan DNF. Nama paket dependensi browser dapat berbeda antarversi Fedora.
+
 ## Instalasi development
 
 ```bash
