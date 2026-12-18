@@ -71,9 +71,9 @@ class GuestSerpSession:
                         if actual == expected and start == expected_start:
                             try:
                                 page.wait_for_load_state("domcontentloaded", timeout=5000)
+                                page.wait_for_timeout(1500)
                             except Exception:
-                                pass
-                            page.wait_for_timeout(1500)
+                                continue
                             return page, "SERP"
             time.sleep(self.poll_seconds)
         return None, "TIMEOUT"
@@ -91,13 +91,16 @@ class GuestSerpSession:
         try:
             if self._context is not None:
                 self._context.close()
+        except Exception:
+            pass
+        try:
+            if self._playwright is not None:
+                self._playwright.stop()
+        except Exception:
+            pass
         finally:
-            try:
-                if self._playwright is not None:
-                    self._playwright.stop()
-            finally:
-                if self._temporary_profile is not None:
-                    self._temporary_profile.cleanup()
+            if self._temporary_profile is not None:
+                self._temporary_profile.cleanup()
         self._context = self._playwright = self._temporary_profile = None
 
     def __exit__(self, exc_type, exc, traceback):
