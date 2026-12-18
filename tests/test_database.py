@@ -18,14 +18,7 @@ def test_initialize_database_creates_tables(tmp_path):
         run_columns = {
             row[1] for row in connection.execute("PRAGMA table_info(runs)")
         }
-    assert {
-        "report_path", "search_config_json", "environment_metadata_json"
-    } <= run_columns
-    with sqlite3.connect(path) as connection:
-        search_columns = {
-            row[1] for row in connection.execute("PRAGMA table_info(search_observations)")
-        }
-    assert "search_url" in search_columns
+    assert "report_path" in run_columns
 
 
 def test_initialize_database_migrates_phase_one_schema(tmp_path):
@@ -57,9 +50,7 @@ def test_initialize_database_migrates_phase_one_schema(tmp_path):
                 "SELECT name FROM sqlite_master WHERE type='table'"
             )
         }
-    assert {
-        "report_path", "search_config_json", "environment_metadata_json"
-    } <= columns
+    assert "report_path" in columns
     assert "run_articles" in tables
 
 

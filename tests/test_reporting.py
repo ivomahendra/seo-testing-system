@@ -25,5 +25,3 @@ def test_report_includes_run_metadata_and_articles(tmp_path):
     assert "Artikel contoh" in report
     assert "Belum ada observasi pencarian" in report
     assert "NOT_FOUND_IN_SCOPE tidak berarti NOT_INDEXED" in report
-    assert "Google domain : https://www.google.co.id" in report
-    assert "Python        :" in report

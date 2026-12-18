@@ -47,7 +47,7 @@ The MVP uses a sequential, human-assisted workflow. For every article in the run
 
 The workflow displays overall query progress, skips article/query pairs already stored when resumed, and accepts q at any input prompt to pause safely. Invalid candidate URLs are saved as INCONCLUSIVE rather than aborting the whole run. It does not scrape Google result pages or automate CAPTCHA handling. CAPTCHA or access-denied responses are recorded as BLOCKED and the operator stops that observation.
 
-Google URLs use the Indonesia-oriented domain and hl=id, gl=id parameters. These settings do not guarantee neutral or location-independent results.
+Google URLs use the configured Indonesia-oriented domain and locale parameters. Each run snapshots the exact search configuration (domain, hl, gl, results per page, and maximum result pages) plus non-identifying runtime metadata (Python version/implementation, operating system/release, and machine architecture). Each search observation stores the exact generated URL and UTC observation timestamp. These settings do not guarantee neutral or location-independent results.
 
 ## Query definitions
 
@@ -63,7 +63,7 @@ Only scheme/host case and non-root trailing slash differences are normalized. Pa
 
 The `page-qa` command visits only article URLs from the immutable run snapshot. It launches Chromium and creates a fresh non-persistent browser context for each article, with Indonesian locale and Asia/Jakarta timezone. Closing the context discards its local cookies and storage. It does not clear server-side logs or Google-side history.
 
-The inspector extracts the article/main content, title, meta description, canonical URL, heading outline, images, and links. It calculates word count, estimated reading time at 200 words/minute, primary-keyword occurrences, internal/external link counts, missing image alt text, and broken-image signals. The article body is analyzed in memory and is not stored in SQLite; only metrics and findings are persisted. The estimated reading time is descriptive, not a forced browser dwell period or simulated engagement.
+The inspector extracts the article/main content, title, meta description, canonical URL, heading outline, images, and links. It records document readiness, observable runtime/console errors, and the configured 1365×900 viewport. This is a bounded desktop page-load/content check, not screenshot-based visual regression testing. It calculates word count, estimated reading time at 200 words/minute, primary-keyword occurrences, internal/external link counts, missing image alt text, and broken-image signals. The article body is analyzed in memory and is not stored in SQLite; only metrics and findings are persisted. The estimated reading time is descriptive, not a forced browser dwell period or simulated engagement.
 
 Only inspect websites owned by the user or for which explicit authorization exists. Do not use this command to visit Google search-result pages or automate Google SERP collection. A fresh context is isolated, not guaranteed neutral or unpersonalized.
 
@@ -84,6 +84,8 @@ Only inspect websites owned by the user or for which explicit authorization exis
 - search_scope_pages
 - status
 - app_version
+- search_config_json
+- environment_metadata_json
 
 ### search_observations
 - id (primary key)
@@ -91,6 +93,7 @@ Only inspect websites owned by the user or for which explicit authorization exis
 - article_id (foreign key)
 - query_type
 - query_text
+- search_url
 - status
 - pages_inspected
 - organic_results_inspected
