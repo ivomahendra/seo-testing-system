@@ -6,7 +6,11 @@ from seo_testing_system.browser.page_qa import run_page_qa
 from seo_testing_system.reporting.txt_report import write_run_report
 from seo_testing_system.search.manual_capture import run_manual_capture
 from seo_testing_system.storage.repository import (
-    connect_database, finish_run, load_run_articles, load_run_report_data, set_report_path,
+    connect_database,
+    finish_run,
+    load_run_articles,
+    load_run_report_data,
+    set_report_path,
 )
 
 _QUERY_TYPES_PER_ARTICLE = 3

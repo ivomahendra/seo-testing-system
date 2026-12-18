@@ -5,7 +5,7 @@ import logging
 import re
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Callable
+from collections.abc import Callable
 
 from seo_testing_system.browser.guest_session import GuestSerpSession
 from seo_testing_system.models import ObservationStatus, QueryType, SearchObservation
