@@ -64,7 +64,9 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
             f"Confidence   : {_display(item, 'confidence')}",
             f"Screenshot   : {item.get('screenshot_path') or '-'}",
             f"OCR text     : {'tersimpan' if item.get('ocr_text') else '-'}",
-            f"Waktu        : {_local_time(item['observed_at'], timezone)}",
+            f"OCR excerpt  : {(item.get('ocr_text') or '-')[:800]}",
+            f"VLM JSON     : {'tersimpan di SQLite' if item.get('analysis_json') else '-'}",
+            f"Waktu        : {_local_time(item['observed_at'], timezone)},
             f"Catatan      : {item['notes'] or '-'}", "",
         ])
     lines.extend(["PEMERIKSAAN HALAMAN", "-" * 52])
