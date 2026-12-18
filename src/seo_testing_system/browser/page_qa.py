@@ -113,7 +113,10 @@ def run_page_qa(
                     page = context.new_page()
                     page_errors: list[str] = []
                     console_errors: list[str] = []
-                    page.on("pageerror", lambda error, errors=page_errors: errors.append(str(error)))
+                    page.on(
+                        "pageerror",
+                        lambda error, errors=page_errors: errors.append(str(error)),
+                    )
                     page.on(
                         "console",
                         lambda message, errors=console_errors: errors.append(message.text)
