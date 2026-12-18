@@ -30,13 +30,41 @@ _SNAPSHOT_SCRIPT = """() => {
       alt: item.getAttribute('alt') || '',
       broken: item.complete && item.naturalWidth === 0
     })),
-    links: Array.from(root.querySelectorAll('a[href]')).map((item) => item.href)
+    links: Array.from(root.querySelectorAll('a[href]')).map((item) => item.href),
+    document_ready_state: document.readyState
   };
 }"""
 
 
 def _checked_at() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def _append_runtime_findings(
+    findings: list[str],
+    page_errors: list[str],
+    console_errors: list[str],
+    ready_state: str,
+    load_completed: bool,
+    viewport: dict[str, int] | None,
+) -> None:
+    """Add bounded browser diagnostics to the existing structured findings."""
+    if load_completed and ready_state == "complete":
+        findings.append("DOCUMENT_LOAD_COMPLETE")
+    else:
+        findings.append(f"DOCUMENT_LOAD_INCOMPLETE_READY_STATE_{ready_state.upper()}")
+
+    if viewport:
+        findings.append(
+            f"DESKTOP_VIEWPORT_{viewport['width']}X{viewport['height']}"
+        )
+    else:
+        findings.append("DESKTOP_VIEWPORT_UNAVAILABLE")
+
+    for message in page_errors[:10]:
+        findings.append(f"RUNTIME_PAGE_ERROR: {message[:300]}")
+    for message in console_errors[:10]:
+        findings.append(f"BROWSER_CONSOLE_ERROR: {message[:300]}")
 
 
 def run_page_qa(
@@ -60,6 +88,7 @@ def run_page_qa(
         return 0, 0
 
     try:
+        from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
         from playwright.sync_api import sync_playwright
     except ImportError as exc:
         raise RuntimeError(
@@ -82,15 +111,41 @@ def run_page_qa(
                         viewport={"width": 1365, "height": 900},
                     )
                     page = context.new_page()
+                    page_errors: list[str] = []
+                    console_errors: list[str] = []
+                    page.on(
+                        "pageerror",
+                        lambda error, errors=page_errors: errors.append(str(error)),
+                    )
+                    page.on(
+                        "console",
+                        lambda message, errors=console_errors: errors.append(message.text)
+                        if message.type == "error"
+                        else None,
+                    )
                     response = page.goto(
                         article["url"],
                         wait_until="domcontentloaded",
                         timeout=timeout_ms,
                     )
                     page.locator("body").wait_for(state="attached", timeout=timeout_ms)
+                    try:
+                        page.wait_for_load_state("load", timeout=min(timeout_ms, 5_000))
+                        load_completed = True
+                    except PlaywrightTimeoutError:
+                        load_completed = False
                     snapshot = page.evaluate(_SNAPSHOT_SCRIPT)
                     analysis = analyze_page_snapshot(
                         snapshot, article["url"], article["keyword"]
+                    )
+                    findings = list(analysis.findings)
+                    _append_runtime_findings(
+                        findings,
+                        page_errors,
+                        console_errors,
+                        snapshot.get("document_ready_state", "unknown"),
+                        load_completed,
+                        page.viewport_size,
                     )
                     http_status = response.status if response else None
                     if http_status is None:
@@ -118,7 +173,7 @@ def run_page_qa(
                         internal_link_count=analysis.internal_link_count,
                         external_link_count=analysis.external_link_count,
                         keyword_occurrences=analysis.keyword_occurrences,
-                        findings=json.dumps(analysis.findings, ensure_ascii=False),
+                        findings=json.dumps(findings, ensure_ascii=False),
                         error=error,
                     )
                     saved += 1

@@ -45,18 +45,19 @@
 - [x] Use a fresh non-persistent browser context for each article.
 - [x] Check navigation, HTTP response, final URL, title, canonical URL, and main content.
 - [x] Analyze meta description, H1/heading outline, word count, estimated reading time, keyword occurrences, internal/external links, image alt text, and broken-image signals.
-- [x] Persist structured metrics and findings through an additive SQLite migration.
-- [x] Include page analysis in TXT reports without storing full article body text.
+- [x] Capture observable document readiness, uncaught page runtime errors, browser console errors, and desktop viewport dimensions.
+- [x] Persist structured metrics and findings through SQLite and include them in TXT reports.
+- [x] Add controlled local-fixture browser integration coverage in CI.
 - [x] Run local Chromium smoke test against all 18 owned Indonesian portfolio articles (18 PASS, 0 failed/incomplete).
-- [ ] Add controlled fixture-based browser integration tests.
 
 ## Phase 5 — Integration and quality
 
-- [ ] Integrate manual run workflow.
-- [ ] Preserve partial results after failures.
-- [ ] Verify report correctness end to end.
-- [ ] Document Fedora setup and usage.
-- [ ] Review privacy, data retention, and operational safeguards.
+- [x] Integrate manual run workflow.
+- [x] Preserve partial results after failures and resume without discarding saved observations.
+- [x] Generate interim and final TXT reports with status and coverage summaries.
+- [x] Document Linux/Fedora setup and usage.
+- [x] Document privacy, data retention, and operational safeguards.
+- [ ] Final release verification after implementation is complete.
 
 ## Phase 6 — Possible future enhancements
 
@@ -68,4 +69,4 @@
 
 ## Release gate
 
-Do not call the MVP complete until input validation, persistence, status semantics, reporting, browser QA, and the compliant search-observation path have automated tests and documented limitations.
+Do not call the MVP complete until input validation, persistence, status semantics, reporting, browser QA, and the compliant search-observation path have automated tests and documented limitations. Final release verification is a separate step after implementation; it must not be confused with simulated traffic or repeated live SERP experiments.
