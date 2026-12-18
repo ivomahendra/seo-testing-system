@@ -51,7 +51,7 @@ def _parse_model_json(content: str) -> dict:
 def _validate_analysis(value: dict) -> dict:
     """Reject malformed model output before it can influence an observation."""
     page_type = value.get("page_type")
-    if page_type not in {"SERP", "CAPTCHA", "OTHER"}:
+    if not isinstance(page_type, str) or page_type not in {"SERP", "CAPTCHA", "OTHER"}:
         raise ValueError("Respons VLM memiliki page_type yang tidak dikenal.")
     results = value.get("results", [])
     complete = value.get("complete", False)
