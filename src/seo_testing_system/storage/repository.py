@@ -192,9 +192,23 @@ def load_run_report_data(path: str | Path, run_id: str) -> dict:
             "search_observations": [dict(x) for x in search], "page_checks": [dict(x) for x in pages]}
 
 
-def load_page_checked_article_ids(path: str | Path, run_id: str) -> set[str]:
+def load_page_completed_article_ids(path: str | Path, run_id: str) -> set[str]:
+    """Return articles whose latest Page QA attempt reached a recorded outcome.
+
+    PAGE_ERROR is retryable. Older attempts remain in history, but only the
+    latest attempt determines whether an article is complete for this run.
+    """
     with connect_database(path) as connection:
         rows = connection.execute(
-            "SELECT DISTINCT article_id FROM page_checks WHERE run_id=?", (run_id,)
+            """SELECT p.article_id
+            FROM page_checks p
+            WHERE p.run_id=?
+              AND p.id=(
+                  SELECT MAX(latest.id)
+                  FROM page_checks latest
+                  WHERE latest.run_id=p.run_id AND latest.article_id=p.article_id
+              )
+              AND p.status <> 'PAGE_ERROR'""",
+            (run_id,),
         ).fetchall()
     return {str(row["article_id"]) for row in rows}
