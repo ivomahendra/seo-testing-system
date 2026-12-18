@@ -102,7 +102,7 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 
 def _open_local_request(request: urllib.request.Request, timeout: int):
-    opener = urllib.request.build_opener(_NoRedirectHandler)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler)
     return opener.open(request, timeout=timeout)
 
 
