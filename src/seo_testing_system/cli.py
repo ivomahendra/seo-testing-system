@@ -134,7 +134,9 @@ def main() -> int:
         logging.info("Workflow %s | SERP %d/%d | Page QA tersimpan %d; gagal %d.",
             result["status"], result["search_completed"], result["search_expected"],
             result["page_saved"], result["page_failed"])
-        return 0 if result["status"] in {"COMPLETED", "PAUSED"} else 1
+        if result["status"] == "PAUSED":
+            return 0
+        return 0 if result["status"] == "COMPLETED" and result["page_failed"] == 0 else 1
     if args.command == "report":
         output = args.output or f"reports/{args.run_id}.txt"
         try:

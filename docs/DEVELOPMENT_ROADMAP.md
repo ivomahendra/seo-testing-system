@@ -22,6 +22,7 @@
 - [x] Record screenshot, OCR, confidence, VLM analysis, page count, and status.
 - [x] Preserve resume behavior and stop on CAPTCHA/access denied.
 - [x] Complete CI and static verification after implementation.
+- [x] Preserve exact-title search operators during manual SERP verification.
 
 ## Phase 4 — Article Page QA
 - [x] Playwright Chromium lifecycle for owned/authorized pages.
@@ -33,7 +34,8 @@
 - [x] Update CLI and setup documentation for Arch Linux.
 - [x] Finish static review and CI checks.
 - [x] Prepare pull request for user review.
-- [ ] User-approved merge and local pull.
+- [x] Merge reviewed implementation changes into the development branch.
+- [ ] Pull latest development branch to the local laptop after implementation is complete.
 - [ ] Live manual acceptance test after implementation is complete.
 
 ## Release gate
