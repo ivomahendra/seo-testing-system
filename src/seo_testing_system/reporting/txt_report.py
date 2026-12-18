@@ -57,7 +57,7 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
             f"Keyword      : {item['keyword']}", f"Jenis query  : {item['query_type']}",
             f"Query        : {item['query_text']}", f"Search URL   : {item.get('search_url') or '-'}",
             f"Status       : {item['status']}", f"Halaman dicek: {item['pages_inspected']}",
-            f"Hasil organik: {item['organic_results_inspected']}",
+            f"Hasil organik terverifikasi: {item['organic_results_inspected']}",
             f"Posisi       : {item['target_position'] or '-'}",
             f"Halaman target: {item['target_page'] or '-'}",
             f"URL cocok    : {item['matched_url'] or '-'}",
