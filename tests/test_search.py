@@ -223,8 +223,8 @@ def test_capture_does_not_resume_a_run_with_existing_blocked_observation(tmp_pat
             query_type=QueryType.EXACT_TITLE,
             query_text='"Judul Artikel"',
             status=ObservationStatus.BLOCKED,
-            notes="CAPTCHA/access denied",
         ),
+        notes="CAPTCHA/access denied",
     )
     messages = []
 
