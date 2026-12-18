@@ -23,7 +23,9 @@ CREATE TABLE IF NOT EXISTS runs (
         CHECK (search_scope_pages BETWEEN 1 AND 10),
     status TEXT NOT NULL,
     app_version TEXT NOT NULL,
-    report_path TEXT
+    report_path TEXT,
+    search_config_json TEXT,
+    environment_metadata_json TEXT
 );
 
 CREATE TABLE IF NOT EXISTS run_articles (
@@ -41,6 +43,7 @@ CREATE TABLE IF NOT EXISTS search_observations (
     article_id TEXT NOT NULL REFERENCES articles(id),
     query_type TEXT NOT NULL,
     query_text TEXT NOT NULL,
+    search_url TEXT,
     status TEXT NOT NULL,
     pages_inspected INTEGER NOT NULL DEFAULT 0 CHECK (pages_inspected >= 0),
     organic_results_inspected INTEGER NOT NULL DEFAULT 0
@@ -84,6 +87,12 @@ CREATE INDEX IF NOT EXISTS idx_page_checks_run
     ON page_checks(run_id, article_id);
 """
 
+_RUN_MIGRATIONS = {
+    "report_path": "TEXT",
+    "search_config_json": "TEXT",
+    "environment_metadata_json": "TEXT",
+}
+_SEARCH_MIGRATIONS = {"search_url": "TEXT"}
 _PAGE_CHECK_MIGRATIONS = {
     "meta_description": "TEXT",
     "h1_count": "INTEGER",
@@ -100,6 +109,17 @@ _PAGE_CHECK_MIGRATIONS = {
 }
 
 
+def _add_missing_columns(
+    connection: sqlite3.Connection, table: str, migrations: dict[str, str]
+) -> None:
+    columns = {
+        row[1] for row in connection.execute(f"PRAGMA table_info({table})").fetchall()
+    }
+    for name, sql_type in migrations.items():
+        if name not in columns:
+            connection.execute(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}")
+
+
 def initialize_database(path: str | Path) -> None:
     """Create tables and safely add columns to databases from earlier phases."""
     db_path = Path(path)
@@ -108,18 +128,9 @@ def initialize_database(path: str | Path) -> None:
     try:
         connection.execute("PRAGMA foreign_keys = ON")
         connection.executescript(SCHEMA)
-        run_columns = {
-            row[1] for row in connection.execute("PRAGMA table_info(runs)").fetchall()
-        }
-        if "report_path" not in run_columns:
-            connection.execute("ALTER TABLE runs ADD COLUMN report_path TEXT")
-        page_columns = {
-            row[1] for row in connection.execute("PRAGMA table_info(page_checks)").fetchall()
-        }
-        for name, sql_type in _PAGE_CHECK_MIGRATIONS.items():
-            if name not in page_columns:
-                connection.execute(
-                    f"ALTER TABLE page_checks ADD COLUMN {name} {sql_type}"
-                )
+        _add_missing_columns(connection, "runs", _RUN_MIGRATIONS)
+        _add_missing_columns(connection, "search_observations", _SEARCH_MIGRATIONS)
+        _add_missing_columns(connection, "page_checks", _PAGE_CHECK_MIGRATIONS)
+        connection.commit()
     finally:
         connection.close()
