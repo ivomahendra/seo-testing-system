@@ -33,6 +33,7 @@ class FakeContext:
 def test_guest_session_uses_temporary_profile_and_cleans_it(monkeypatch):
     context = FakeContext()
     calls = {}
+
     class FakeBrowserType:
         def launch_persistent_context(self, **kwargs):
             calls.update(kwargs)
@@ -46,6 +47,7 @@ def test_guest_session_uses_temporary_profile_and_cleans_it(monkeypatch):
             self.stopped = True
 
     playwright = FakePlaywright()
+
     class Starter:
         def start(self):
             return playwright
@@ -93,5 +95,16 @@ def test_guest_session_rejects_different_query_without_waiting():
     session = GuestSerpSession()
     session._context = SimpleNamespace(pages=[page])
     found_page, state = session.wait_for_search("expected query", timeout_seconds=0)
+    assert found_page is None
+    assert state == "TIMEOUT"
+
+
+def test_guest_session_does_not_accept_unquoted_exact_title_query():
+    page = FakePage("https://www.google.co.id/search?q=Judul+Artikel")
+    session = GuestSerpSession(poll_seconds=0.001)
+    session._context = SimpleNamespace(pages=[page])
+    found_page, state = session.wait_for_search(
+        '"Judul Artikel"', timeout_seconds=0.01
+    )
     assert found_page is None
     assert state == "TIMEOUT"
