@@ -9,12 +9,7 @@ from seo_testing_system.search.search_url import normalize_query
 
 
 class GuestSerpSession:
-    """Launch a disposable Chromium Guest window and capture user-opened SERPs.
-
-    The application never navigates to a Google query URL. The operator types
-    the displayed query in the browser; this class only observes the resulting
-    top-level URL and saves a screenshot.
-    """
+    """Launch a disposable Chromium Guest window; never navigate to a Google query."""
 
     def __init__(self, *, headless: bool = False, poll_seconds: float = 0.5):
         self.headless = headless
@@ -31,17 +26,14 @@ class GuestSerpSession:
                 'Playwright belum terpasang. Jalankan: pip install -e ".[browser]" '
                 "dan playwright install chromium."
             ) from exc
-
         self._temporary_profile = tempfile.TemporaryDirectory(prefix="seo-guest-")
         self._playwright = sync_playwright().start()
         try:
             self._context = self._playwright.chromium.launch_persistent_context(
-                user_data_dir=self._temporary_profile.name,
-                headless=self.headless,
+                user_data_dir=self._temporary_profile.name, headless=self.headless,
                 args=["--guest", "--no-first-run", "--disable-sync"],
                 viewport={"width": 1365, "height": 900},
-                locale="id-ID",
-                timezone_id="Asia/Jakarta",
+                locale="id-ID", timezone_id="Asia/Jakarta",
             )
         except Exception:
             self._playwright.stop()
@@ -55,14 +47,14 @@ class GuestSerpSession:
         return self
 
     def wait_for_search(self, expected_query: str, timeout_seconds: int = 600):
-        """Wait for the operator to navigate a Guest tab to the expected Google query."""
+        """Wait until the user manually opens Google Search with the expected query."""
         deadline = time.monotonic() + timeout_seconds
         expected = normalize_query(expected_query)
         while time.monotonic() < deadline:
             for page in list(self._context.pages):
                 url = urlsplit(page.url)
                 host = (url.hostname or "").lower()
-                if host.endswith("google.com") or host.endswith("google.co.id"):
+                if host.endswith(("google.com", "google.co.id")):
                     if url.path.startswith("/sorry"):
                         return page, "BLOCKED"
                     if url.path == "/search":
@@ -92,6 +84,4 @@ class GuestSerpSession:
                 self._playwright.stop()
             if self._temporary_profile is not None:
                 self._temporary_profile.cleanup()
-        self._context = None
-        self._playwright = None
-        self._temporary_profile = None
+        self._context = self._playwright = self._temporary_profile = None

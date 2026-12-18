@@ -52,7 +52,8 @@ class SearchObservation:
             raise ValueError("Posisi organik harus dimulai dari 1.")
         if self.target_page is not None and self.target_page < 1:
             raise ValueError("Nomor halaman harus dimulai dari 1.")
-        if self.status == ObservationStatus.FOUND and self.target_position is None:
-            raise ValueError("Status FOUND wajib punya posisi organik.")
+        if (self.status == ObservationStatus.FOUND and self.target_position is None
+                and self.query_type != QueryType.URL_DIAGNOSTIC):
+            raise ValueError("Status FOUND untuk ranking wajib punya posisi organik.")
         if self.confidence is not None and not 0 <= self.confidence <= 1:
             raise ValueError("Confidence harus berada pada rentang 0 sampai 1.")
