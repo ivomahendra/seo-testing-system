@@ -32,7 +32,7 @@
 - [x] Integrate SERP capture, Page QA, resumable workflow, and TXT report.
 - [x] Update CLI and setup documentation for Arch Linux.
 - [x] Finish static review and CI checks.
-- [ ] Prepare pull request for user review.
+- [x] Prepare pull request for user review.
 - [ ] User-approved merge and local pull.
 - [ ] Live manual acceptance test after implementation is complete.
 
