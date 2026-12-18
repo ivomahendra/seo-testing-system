@@ -8,9 +8,9 @@ from seo_testing_system.search.manual_capture import run_manual_capture
 from seo_testing_system.storage.repository import (
     connect_database,
     finish_run,
+    load_page_completed_article_ids,
     load_run_articles,
     load_run_report_data,
-    load_page_completed_article_ids,
     set_report_path,
 )
 
