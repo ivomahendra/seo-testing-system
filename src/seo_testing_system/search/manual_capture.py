@@ -1,9 +1,9 @@
 """Sequential, human-assisted SERP observation and persistence."""
 
 import time
-from dataclasses import replace
 import webbrowser
 from collections.abc import Callable
+from dataclasses import replace
 
 from seo_testing_system.models import ObservationStatus, QueryType, SearchObservation
 from seo_testing_system.search.query_builder import build_article_queries
