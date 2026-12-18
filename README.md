@@ -99,7 +99,7 @@ seo-test search-run --db data/seo_testing.db --run-id RUN_ID \
 
 Batas halaman maksimum ditentukan saat create-run melalui opsi --pages (1–10, default 10). Program menyimpan halaman yang benar-benar diamati. Query yang telah tersimpan akan dilewati saat run dilanjutkan.
 
-Jika OCR atau Ollama gagal, query tersebut tidak diberi ranking palsu. Hasil query sebelumnya tetap tersimpan. CAPTCHA/access denied disimpan sebagai BLOCKED dan menghentikan proses tanpa retry.
+Jika OCR atau Ollama gagal, query tersebut tidak diberi ranking palsu. Hasil query sebelumnya tetap tersimpan. CAPTCHA/access denied disimpan sebagai BLOCKED dan menghentikan proses tanpa retry. Run yang sudah memiliki observasi BLOCKED tidak dapat dilanjutkan; buat run baru setelah akses Google pulih.
 
 ## Page QA dan workflow
 
