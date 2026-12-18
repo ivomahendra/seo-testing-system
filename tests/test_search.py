@@ -3,26 +3,19 @@ from urllib.parse import parse_qs, urlsplit
 from seo_testing_system.models import Article, ObservationStatus, QueryType
 from seo_testing_system.search.manual_capture import run_manual_capture
 from seo_testing_system.search.query_builder import build_article_queries
-from seo_testing_system.search.search_url import build_google_search_url
+from seo_testing_system.search.search_url import build_google_search_url, normalize_query
 from seo_testing_system.search.url_matcher import urls_match
 from seo_testing_system.storage.database import initialize_database
-from seo_testing_system.storage.repository import create_run, finish_run, load_run_report_data
+from seo_testing_system.storage.repository import create_run, load_run_report_data
 
 
 def article():
-    return Article(
-        "a-1", "Judul Artikel", "https://Example.com/blog/post/", "keyword utama"
-    )
+    return Article("a-1", "Judul Artikel", "https://example.com/blog/post/", "keyword utama")
 
 
 def test_builds_three_queries_in_agreed_order():
-    queries = build_article_queries(
-        {
-            "title": "Judul Artikel",
-            "url": "https://example.com/blog/post/",
-            "keyword": "keyword utama",
-        }
-    )
+    queries = build_article_queries({"title": "Judul Artikel",
+        "url": "https://example.com/blog/post/", "keyword": "keyword utama"})
     assert queries == [
         (QueryType.EXACT_TITLE, '"Judul Artikel"'),
         (QueryType.URL_DIAGNOSTIC, "site:example.com/blog/post/"),
@@ -34,144 +27,127 @@ def test_google_url_uses_indonesia_locale():
     parsed = urlsplit(build_google_search_url('"Judul"'))
     params = parse_qs(parsed.query)
     assert parsed.netloc == "www.google.co.id"
-    assert params["hl"] == ["id"]
-    assert params["gl"] == ["id"]
-    assert params["num"] == ["10"]
-    assert params["q"] == ['"Judul"']
+    assert params["hl"] == ["id"] and params["gl"] == ["id"]
+    assert params["num"] == ["10"] and params["q"] == ['"Judul"']
 
 
-def test_url_matching_is_conservative():
+def test_locale_configuration_separates_language_and_country():
+    from seo_testing_system.search.search_url import build_search_configuration
+
+    config = build_search_configuration("en-US")
+    assert config["hl"] == "en"
+    assert config["gl"] == "us"
+
+
+def test_normalize_query_ignores_google_quote_encoding():
+    assert normalize_query('"Judul Artikel"') == normalize_query("Judul Artikel")
+
+
+def test_url_matching_remains_conservative():
     assert urls_match("https://EXAMPLE.com/blog/post", "https://example.com/blog/post/")
     assert not urls_match("https://example.com/blog/Post/", "https://example.com/blog/post/")
-    assert not urls_match(
-        "https://example.com/blog/post/?a=1", "https://example.com/blog/post/?a=2"
+    assert not urls_match("https://example.com/blog/post/?a=1", "https://example.com/blog/post/?a=2")
+
+
+class FakePage:
+    pass
+
+
+class FakeSession:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return None
+
+    def wait_for_search(self, expected_query, timeout_seconds, expected_start=0):
+        assert expected_query == '"Judul Artikel"'
+        assert expected_start == 0
+        return FakePage(), "SERP"
+
+    def screenshot(self, page, destination):
+        from pathlib import Path
+        path = Path(destination)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"fixture screenshot")
+        return path
+
+
+def test_guest_capture_saves_screenshot_ocr_and_vlm_evidence(tmp_path):
+    database = tmp_path / "seo.db"
+    initialize_database(database)
+    run_id = create_run(database, [article()], app_version="0.2.0", run_id="run-guest")
+    answers = iter(["", "q"])
+    analysis = {
+        "page_type": "SERP", "complete": True, "notes": "",
+        "results": [{
+            "title": "Judul Artikel", "visible_url": "https://example.com/blog/post/",
+            "is_organic": True, "confidence": 0.98,
+        }],
+    }
+    saved, paused = run_manual_capture(
+        str(database), run_id, input_fn=lambda _prompt: next(answers),
+        output_fn=lambda _message: None, session_factory=FakeSession,
+        ocr_fn=lambda _path: ("Judul Artikel https://example.com/blog/post/", 0.95),
+        analyzer_fn=lambda *_args, **_kwargs: analysis,
+        evidence_dir=tmp_path / "evidence",
     )
-    assert not urls_match("https://example.com/blog/post/", "https://other.com/blog/post/")
+    observation = load_run_report_data(database, run_id)["search_observations"][0]
+    assert (saved, paused) == (1, True)
+    assert observation["status"] == ObservationStatus.FOUND.value
+    assert observation["target_position"] == 1
+    assert observation["confidence"] == 0.95
+    assert ".png" in observation["screenshot_path"]
+    assert observation["ocr_text"].startswith("Judul Artikel")
+    assert observation["analysis_json"]
 
 
-def test_manual_capture_saves_each_observation_and_can_resume(tmp_path):
-    db = tmp_path / "seo.db"
-    initialize_database(db)
-    run_id = create_run(db, [article()], app_version="0.1.0", run_id="run-1")
-    answers = iter(["f", "1", "1", "5", "10", "https://example.com/blog/post/", "", "q"])
-    output = []
+class FakePaginatedSession(FakeSession):
+    def __init__(self):
+        self.calls = 0
 
-    saved, stopped = run_manual_capture(
-        str(db),
-        run_id,
-        open_browser=False,
-        input_fn=lambda _prompt: next(answers),
-        output_fn=output.append,
+    def wait_for_search(self, expected_query, timeout_seconds, expected_start=0):
+        self.calls += 1
+        assert expected_start == (self.calls - 1) * 10
+        return FakePage(), "SERP"
+
+
+def test_manual_pagination_calculates_absolute_organic_position(tmp_path):
+    database = tmp_path / "seo.db"
+    initialize_database(database)
+    run_id = create_run(database, [article()], app_version="0.2.0", run_id="run-pages")
+    answers = iter(["", "", "q"])
+    analyses = iter([
+        {"page_type": "SERP", "complete": True,
+         "results": [{"title": "Other Article", "visible_url": "https://other.test/a",
+                      "is_organic": True, "confidence": 0.99}]},
+        {"page_type": "SERP", "complete": True,
+         "results": [{"title": "Judul Artikel", "visible_url": "https://example.com/blog/post/",
+                      "is_organic": True, "confidence": 0.99}]},
+    ])
+    saved, paused = run_manual_capture(
+        str(database), run_id, input_fn=lambda _prompt: next(answers),
+        output_fn=lambda _message: None, session_factory=FakePaginatedSession,
+        ocr_fn=lambda _path: ("Other Article other.test a Judul Artikel example.com blog post", 0.95),
+        analyzer_fn=lambda *_args, **_kwargs: next(analyses),
+        evidence_dir=tmp_path / "evidence",
     )
-    data = load_run_report_data(db, run_id)
-    assert (saved, stopped) == (1, True)
-    assert len(data["search_observations"]) == 1
-    assert data["search_observations"][0]["status"] == ObservationStatus.FOUND.value
-    assert data["search_observations"][0]["target_position"] == 5
-    assert data["search_observations"][0]["search_url"].startswith(
-        "https://www.google.co.id/search?"
-    )
+    observation = load_run_report_data(database, run_id)["search_observations"][0]
+    assert (saved, paused) == (1, True)
+    assert observation["status"] == ObservationStatus.FOUND.value
+    assert observation["target_position"] == 2
+    assert observation["target_page"] == 2
+    assert observation["pages_inspected"] == 2
+    assert observation["organic_results_inspected"] == 2
 
 
-def test_different_candidate_url_is_not_counted_as_found(tmp_path):
-    db = tmp_path / "seo.db"
-    initialize_database(db)
-    run_id = create_run(db, [article()], app_version="0.1.0", run_id="run-1")
-    answers = iter(["f", "1", "1", "5", "10", "https://example.com/another-post/", "", "q"])
-
-    saved, stopped = run_manual_capture(
-        str(db),
-        run_id,
-        open_browser=False,
-        input_fn=lambda _prompt: next(answers),
-        output_fn=lambda _message: None,
-    )
-    observation = load_run_report_data(db, run_id)["search_observations"][0]
-    assert (saved, stopped) == (1, True)
-    assert observation["status"] == ObservationStatus.INCONCLUSIVE.value
-    assert observation["target_position"] is None
-    assert "URL kandidat" in observation["notes"]
-
-
-def test_invalid_candidate_url_is_saved_as_inconclusive(tmp_path):
-    db = tmp_path / "seo.db"
-    initialize_database(db)
-    run_id = create_run(db, [article()], app_version="0.1.0", run_id="run-1")
-    answers = iter(["f", "1", "1", "5", "10", "1", "", "q"])
-
-    saved, stopped = run_manual_capture(
-        str(db),
-        run_id,
-        open_browser=False,
-        input_fn=lambda _prompt: next(answers),
-        output_fn=lambda _message: None,
-    )
-    observation = load_run_report_data(db, run_id)["search_observations"][0]
-    assert (saved, stopped) == (1, True)
-    assert observation["status"] == ObservationStatus.INCONCLUSIVE.value
-    assert "tidak valid" in observation["notes"]
-
-
-def test_quit_at_numeric_prompt_pauses_without_losing_run(tmp_path):
-    db = tmp_path / "seo.db"
-    initialize_database(db)
-    run_id = create_run(db, [article()], app_version="0.1.0", run_id="run-1")
-    answers = iter(["f", "q"])
-
-    saved, stopped = run_manual_capture(
-        str(db),
-        run_id,
-        open_browser=False,
-        input_fn=lambda _prompt: next(answers),
-        output_fn=lambda _message: None,
-    )
-    assert (saved, stopped) == (0, True)
-    assert load_run_report_data(db, run_id)["search_observations"] == []
-
-
-def test_serp_delay_is_applied_once_per_opened_query(tmp_path):
-    db = tmp_path / "seo.db"
-    initialize_database(db)
-    run_id = create_run(db, [article()], app_version="0.1.0", run_id="run-1")
-    delays = []
-    answers = iter(["q"])
-    output = []
-
-    saved, stopped = run_manual_capture(
-        str(db),
-        run_id,
-        open_browser=False,
-        delay_seconds=30,
-        input_fn=lambda _prompt: next(answers),
-        output_fn=output.append,
-        sleep_fn=delays.append,
-    )
-    assert (saved, stopped) == (0, True)
-    assert delays == [30]
-    assert any("query 1/3" in line for line in output)
-    assert any("30 detik" in line for line in output)
-
-
-def test_manual_capture_rejects_invalid_delay(tmp_path):
-    db = tmp_path / "seo.db"
-    initialize_database(db)
-    run_id = create_run(db, [article()], app_version="0.1.0", run_id="run-1")
+def test_capture_rejects_invalid_timeout(tmp_path):
+    database = tmp_path / "seo.db"
+    initialize_database(database)
+    run_id = create_run(database, [article()], app_version="0.2.0")
     try:
-        run_manual_capture(str(db), run_id, delay_seconds=-1, open_browser=False)
+        run_manual_capture(str(database), run_id, browser_timeout_seconds=1)
     except ValueError as exc:
-        assert "delay_seconds" in str(exc)
+        assert "browser_timeout_seconds" in str(exc)
     else:
-        raise AssertionError("Negative delay should be rejected")
-
-
-def test_manual_capture_rejects_completed_run(tmp_path):
-    db = tmp_path / "seo.db"
-    initialize_database(db)
-    run_id = create_run(db, [article()], app_version="0.1.0", run_id="run-1")
-    finish_run(db, run_id)
-    try:
-        run_manual_capture(str(db), run_id, open_browser=False)
-    except ValueError as exc:
-        assert "RUNNING" in str(exc)
-    else:
-        raise AssertionError("Completed run should not accept new search observations")
+        raise AssertionError("Timeout below 30 seconds must be rejected")

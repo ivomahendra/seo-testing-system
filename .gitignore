@@ -7,6 +7,8 @@ __pycache__/
 .mypy_cache/
 .venv/
 venv/
+.coverage
+htmlcov/
 
 # Environment and secrets
 .env
@@ -18,11 +20,13 @@ venv/
 # Local runtime data
 data/*
 !data/.gitkeep
+data/evidence/
 reports/*
 !reports/.gitkeep
 logs/*
 !logs/.gitkeep
 *.db
+*.db-*
 *.sqlite
 *.sqlite3
 

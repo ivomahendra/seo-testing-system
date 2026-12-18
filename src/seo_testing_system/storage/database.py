@@ -34,7 +34,8 @@ CREATE TABLE IF NOT EXISTS search_observations (
         CHECK (organic_results_inspected >= 0),
     target_position INTEGER CHECK (target_position IS NULL OR target_position >= 1),
     target_page INTEGER CHECK (target_page IS NULL OR target_page >= 1),
-    matched_url TEXT, observed_at TEXT NOT NULL, notes TEXT
+    matched_url TEXT, observed_at TEXT NOT NULL, notes TEXT,
+    screenshot_path TEXT, confidence REAL, ocr_text TEXT, analysis_json TEXT
 );
 CREATE TABLE IF NOT EXISTS page_checks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -53,11 +54,12 @@ CREATE INDEX IF NOT EXISTS idx_page_checks_run ON page_checks(run_id, article_id
 """
 
 _RUN_MIGRATIONS = {
-    "report_path": "TEXT",
-    "search_config_json": "TEXT",
-    "environment_metadata_json": "TEXT",
+    "report_path": "TEXT", "search_config_json": "TEXT", "environment_metadata_json": "TEXT",
 }
-_SEARCH_MIGRATIONS = {"search_url": "TEXT"}
+_SEARCH_MIGRATIONS = {
+    "search_url": "TEXT", "screenshot_path": "TEXT", "confidence": "REAL",
+    "ocr_text": "TEXT", "analysis_json": "TEXT",
+}
 _PAGE_CHECK_MIGRATIONS = {
     "meta_description": "TEXT", "h1_count": "INTEGER", "heading_outline": "TEXT",
     "word_count": "INTEGER", "estimated_reading_minutes": "INTEGER",
@@ -67,12 +69,8 @@ _PAGE_CHECK_MIGRATIONS = {
 }
 
 
-def _add_missing_columns(
-    connection: sqlite3.Connection, table: str, migrations: dict[str, str]
-) -> None:
-    columns = {
-        row[1] for row in connection.execute(f"PRAGMA table_info({table})").fetchall()
-    }
+def _add_missing_columns(connection: sqlite3.Connection, table: str, migrations: dict[str, str]) -> None:
+    columns = {row[1] for row in connection.execute(f"PRAGMA table_info({table})").fetchall()}
     for name, sql_type in migrations.items():
         if name not in columns:
             connection.execute(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}")

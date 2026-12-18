@@ -1,106 +1,37 @@
 # Technical Decisions
 
-Decisions agreed for the MVP. Revisit only with evidence or an explicit scope change.
-
-## TD-001 — Python
-
-**Decision:** Use Python.
-
-**Reason:** Mature Linux ecosystem, browser automation support, and straightforward CSV, SQLite, and reporting libraries.
+## TD-001 — Python, SQLite, and local CLI
+Use Python and SQLite for a lightweight Linux application without a required cloud service.
 
 ## TD-002 — Playwright and Chromium
+Use Playwright with Chromium for isolated browser lifecycles. Page QA contexts are ephemeral and limited to owned/authorized URLs.
 
-**Decision:** Use Playwright with Chromium for page QA.
+## TD-003 — No Google APIs and no automated queries
+Do not use Search APIs or automated Google query submission. The user manually initiates each search and pagination action. The application observes top-level URL metadata only to verify query and page offset.
 
-**Reason:** Reliable browser lifecycle and isolated contexts. Selenium remains a possible alternative, not the initial choice.
+## TD-004 — Chromium Guest with disposable profile
+Launch a visible Chromium Guest session using a temporary user-data directory. Delete that directory on cleanup. This removes local temporary browser state, not remote logs, and does not guarantee unbiased results.
 
-**Clarification:** A fresh Playwright context is isolated, not guaranteed neutral or unpersonalized.
+## TD-005 — Screenshot-only SERP interpretation
+Do not read Google SERP DOM or HTML. Capture screenshots after the manually initiated SERP is visible. Screenshot pixels are the sole source for SERP visual interpretation.
 
-## TD-003 — No Google API in the MVP
+## TD-006 — Tesseract OCR and Qwen3-VL 4B
+Use local Tesseract (Indonesian and English) for text extraction and local Ollama qwen3-vl:4b for visual classification. No embedding model or cloud vision API is required.
 
-**Decision:** Do not require Google Search API or Search Console API for the first release.
+## TD-007 — Deterministic ranking and conservative URL matching
+The VLM must not provide authoritative rank values. Python counts only confidently classified organic results and validates title/URL against OCR evidence. Any uncertain result before target makes position INCONCLUSIVE. URL diagnostic is an indexing clue, not a ranking metric.
 
-**Reason:** The user wants a local browser-based workflow without API credentials.
+## TD-008 — Manual pagination, bounded to ten pages
+The operator manually moves to the next result page. The application verifies the expected start offset and captures the screenshot. Store actual pages inspected; maximum is configurable from one to ten.
 
-**Constraint:** The MVP uses human-assisted SERP inspection. It does not scrape Google result pages. CAPTCHA or access-denied responses are recorded as BLOCKED and the observation stops. No API does not imply permission to scrape.
+## TD-009 — Evidence retention
+Persist screenshot paths, OCR text, VLM analysis JSON, confidence, and timestamps. Keep screenshot files under data/evidence/, excluded from Git. The user controls local evidence retention.
 
-## TD-004 — Indonesia search locale
+## TD-010 — Explicit blocked state
+CAPTCHA, unusual traffic, and access denied are BLOCKED. Stop the observation; no retry, CAPTCHA solving, stealth, proxy rotation, or bypass.
 
-**Decision:** Configure searches for Indonesia and Indonesian language (google.co.id, hl=id, gl=id).
+## TD-011 — Separate SERP and Page QA
+SERP observations measure visible search-result appearance. Page QA checks supplied owned/authorized article URLs. Neither result proves the other.
 
-**Reason:** Target audience and desired observations are Indonesia-oriented.
-
-**Constraint:** Locale parameters do not fully control location, personalization, or data-center variation. Record configuration and timestamp.
-
-## TD-005 — Ten-page maximum
-
-**Decision:** Maximum search scope is ten result pages per query.
-
-**Reason:** Bounded observation window.
-
-**Constraint:** Record actual pages/results inspected. If fewer are available, report actual scope.
-
-## TD-006 — One keyword per article
-
-**Decision:** Each article row contains exactly one primary keyword.
-
-**Reason:** Keeps input and reporting unambiguous. Secondary keywords are outside the MVP.
-
-## TD-007 — Manual, one-off execution
-
-**Decision:** The operator starts each run manually; no scheduler in the MVP. SERP inspection is human-assisted through the default browser.
-
-## TD-008 — CSV input, SQLite history, TXT reports
-
-**Decision:** Use CSV for input, SQLite for local history, and plain-text reports.
-
-**Reason:** Lightweight, portable, and easy to inspect.
-
-## TD-009 — Separate search visibility and page QA
-
-**Decision:** Treat SERP observations and direct page checks as separate test categories.
-
-**Reason:** A page loading successfully does not prove indexing; a SERP observation does not prove technical health.
-
-## TD-010 — No artificial engagement
-
-**Decision:** Do not simulate long dwell time, visits, or scrolling to influence rankings, traffic, or advertising metrics.
-
-**Reason:** Such activity does not establish indexing status and contaminates measurement. Optional scrolling is limited to functional rendering checks on owned/authorized pages.
-
-## TD-011 — Defer local AI
-
-**Decision:** No local model in the MVP.
-
-**Reason:** CSV validation, URL matching, result classification, and report generation are deterministic tasks. Reconsider AI only for a concrete analysis need.
-
-## TD-012 — Human-assisted SERP capture
-
-**Decision:** Build query URLs and open them in the user's default browser; the operator manually classifies and records organic results.
-
-**Reason:** Supports the no-API requirement without assuming automated Google scraping is permitted.
-
-**Constraint:** Persist each completed query immediately and skip saved article/query pairs when resuming. Stop on CAPTCHA or access denied. Never bypass access controls.
-
-## TD-013 — Conservative target URL matching
-
-**Decision:** Normalize scheme/host case and non-root trailing slash only.
-
-**Reason:** Avoid falsely treating different paths, query strings, or domains as the same result. A different candidate URL is INCONCLUSIVE until redirect/canonical evidence is handled separately.
-
-
-## TD-014 — Ephemeral Playwright context per article
-
-**Decision:** Use Playwright with Chromium for direct QA of owned or explicitly authorized article URLs. Create a fresh non-persistent browser context for each article and close it immediately after inspection.
-
-**Reason:** Prevent cookies and browser storage from leaking between article checks without using the user's personal browser profile.
-
-**Constraint:** This only clears local context state. It does not delete server-side access logs, Google-side records, or other remote telemetry. Do not automate Google SERP collection through this page-QA workflow.
-
-## TD-015 — Deterministic content analysis; no artificial dwell time
-
-**Decision:** Extract the article's main text in memory and calculate structural/content signals, including word count and estimated reading time at 200 words per minute. Persist metrics and findings, not the full article body.
-
-**Reason:** Provide reproducible article diagnostics without adding a local AI dependency or retaining unnecessary page content.
-
-**Constraint:** Estimated reading time is not a 10–15 minute browser wait. Do not simulate human visits, scrolling, or dwell time to influence search rankings or traffic metrics.
+## TD-012 — No artificial engagement
+Never simulate dwell time, visits, or scrolling to influence rankings or metrics.

@@ -1,130 +1,74 @@
 # Architecture
 
-## High-level components
+## High-level flow
 
-    CSV Input
-       |
-       v
-    Input Validator
-       |
-       v
-    Run Controller ----------------------+
-       |                                 |
-       v                                 v
-    Human-assisted SERP capture       Article Page QA
-       |                                 |
-       v                                 v
-    Query Builder / URL Matcher       Playwright / Chromium
-       |                                 |
-       +---------------+-----------------+
-                       |
-                       v
-                 Result Repository
-                       |
-                  SQLite Store
-                       |
-                       v
-                 TXT Report Writer
+    CSV -> Validation -> Immutable Run Snapshot
+                              |
+                  +-----------+-----------+
+                  |                       |
+           User-initiated SERP         Article Page QA
+                  |                       |
+           Chromium Guest              Playwright
+                  |                       |
+              Screenshot              Page snapshot
+                  |                       |
+             +----+-----+             Deterministic QA
+             |          |
+            OCR       Qwen3-VL
+             |          |
+             +----+-----+
+                  |
+       Deterministic evidence validation
+                  |
+             SQLite repository
+                  |
+              TXT report
 
-## Implemented modules
+## Modules
 
-- seo_testing_system/cli.py: command-line entry point and manual run commands.
-- seo_testing_system/config.py: validated configuration and defaults.
-- seo_testing_system/input/: CSV parsing and validation.
-- seo_testing_system/search/query_builder.py: three query types per article.
-- seo_testing_system/search/search_url.py: Google Indonesia URL construction.
-- seo_testing_system/search/manual_capture.py: interactive browser-assisted capture and incremental persistence.
-- seo_testing_system/search/url_matcher.py: conservative URL comparison.
-- seo_testing_system/browser/page_qa.py: Playwright Chromium lifecycle with a fresh ephemeral context for each owned/authorized article URL.
-- seo_testing_system/browser/content_analysis.py: deterministic analysis of title, description, headings, body word count, reading-time estimate, images, links, and primary-keyword occurrences.
-- seo_testing_system/storage/: SQLite schema, repositories, and migrations.
-- seo_testing_system/reporting/: TXT report formatting.
-- seo_testing_system/models.py: typed domain models and status enums.
+- cli.py: validation, run creation, Guest SERP capture, Page QA, workflow, reports.
+- search/query_builder.py: exact title, URL diagnostic, primary keyword.
+- search/search_url.py: recorded Google query URL and query normalization. The application never navigates to generated query URLs.
+- browser/guest_session.py: temporary Chromium Guest profile, top-level URL observation, screenshot capture.
+- search/ocr.py: local Tesseract TSV OCR and confidence.
+- search/vision_analyzer.py: local Ollama request, strict JSON parsing, OCR cross-check, URL validation, organic position calculation.
+- search/manual_capture.py: manual query/pagination orchestration, screenshot evidence, persistence, resume.
+- search/url_matcher.py: conservative URL comparison.
+- browser/page_qa.py: independent Page QA for owned/authorized article URLs.
+- storage/: SQLite schema, additive migrations, repositories.
+- reporting/txt_report.py: report with confidence and evidence paths.
 
-## Search collection boundary
+## Google Search boundary
 
-The MVP uses a sequential, human-assisted workflow. For every article in the run snapshot, the application builds three query URLs in the agreed order (exact title, URL diagnostic, primary keyword), opens one query at a time in the default browser, and waits for a configurable inspection delay (30 seconds by default). The operator then inspects the result pages and enters the observed status, pages inspected, organic listings inspected, target page/position, and matched URL. Each completed observation is persisted immediately. A full run of 18 articles therefore queues 54 queries; the operator does not need to create per-article CSV files.
+The application does not submit queries, click result links, click pagination, read Google DOM/HTML, or use Google APIs. The operator types each query and moves between result pages manually in Chromium Guest. The application observes top-level URL metadata to verify query and page offset, then captures a screenshot. OCR and local VLM interpret screenshot pixels only.
 
-The workflow displays overall query progress, skips article/query pairs already stored when resumed, and accepts q at any input prompt to pause safely. Invalid candidate URLs are saved as INCONCLUSIVE rather than aborting the whole run. It does not scrape Google result pages or automate CAPTCHA handling. CAPTCHA or access-denied responses are recorded as BLOCKED and the operator stops that observation.
+A temporary profile is created for each capture session. Closing Chromium and deleting that directory clears local cookies and browser storage in the temporary profile. It does not delete Google server logs, ISP/network logs, or remote service history. Guest mode does not guarantee unbiased SERPs.
 
-Google URLs use the configured Indonesia-oriented domain and locale parameters. Each run snapshots the exact search configuration (domain, hl, gl, results per page, and maximum result pages) plus non-identifying runtime metadata (Python version/implementation, operating system/release, and machine architecture). Each search observation stores the exact generated URL and UTC observation timestamp. These settings do not guarantee neutral or location-independent results.
+If CAPTCHA, unusual-traffic, or access-denied content is detected, save BLOCKED and stop. No retry loop, CAPTCHA solver, stealth mode, proxy rotation, or access-control bypass exists.
 
-## Query definitions
+## Visual analysis and ranking
 
-- EXACT_TITLE: the article title enclosed in double quotes.
-- URL_DIAGNOSTIC: a site: query scoped to the article host and path. Treat it as an indexing clue, not a keyword ranking measurement.
-- PRIMARY_KEYWORD: the single primary keyword from the article snapshot.
+Tesseract supplies text evidence and OCR confidence. Qwen3-VL classifies visible blocks in top-to-bottom order as organic, ad, other, or uncertain. The VLM is advisory: Python validates titles and visible URLs against OCR text, rejects low-confidence/unsupported blocks, applies conservative URL matching, and calculates position from verified organic listings. An uncertain block before the target makes ranking INCONCLUSIVE because it could change the ordinal.
 
-## URL matching
+The target URL must match host, path, query, and fragment under the conservative URL matcher. Breadcrumbs that do not expose enough path information cannot establish a match. No rank is accepted from an AI-generated rank field.
 
-Only scheme/host case and non-root trailing slash differences are normalized. Path case, query strings, fragments, and domains remain distinct. A candidate URL that differs from the article target is recorded as INCONCLUSIVE, not FOUND. Redirect and canonical equivalence are deferred to page QA.
+Each query observation stores screenshots, OCR text, VLM JSON, confidence, page count, organic count, target page/position, and generated query URL. Evidence is local under data/evidence/<run-id>/ and excluded from Git.
 
-## Article page QA
+Query types:
+- EXACT_TITLE: quoted article title; ranking may be measured.
+- URL_DIAGNOSTIC: site-scoped URL query; appearance is an indexing clue, never a keyword rank.
+- PRIMARY_KEYWORD: primary keyword; ranking may be measured.
 
-The `page-qa` command visits only article URLs from the immutable run snapshot. It launches Chromium and creates a fresh non-persistent browser context for each article, with Indonesian locale and Asia/Jakarta timezone. Closing the context discards its local cookies and storage. It does not clear server-side logs or Google-side history.
+The operator may inspect up to the configured maximum (1–10) pages. Pagination is manual; the expected Google start offset is verified before a screenshot is accepted. Only captured pages count as inspected.
 
-The inspector extracts the article/main content, title, meta description, canonical URL, heading outline, images, and links. It records document readiness, observable runtime/console errors, and the configured 1365×900 viewport. This is a bounded desktop page-load/content check, not screenshot-based visual regression testing. It calculates word count, estimated reading time at 200 words/minute, primary-keyword occurrences, internal/external link counts, missing image alt text, and broken-image signals. The article body is analyzed in memory and is not stored in SQLite; only metrics and findings are persisted. The estimated reading time is descriptive, not a forced browser dwell period or simulated engagement.
+## Browser lifecycle
 
-Only inspect websites owned by the user or for which explicit authorization exists. Do not use this command to visit Google search-result pages or automate Google SERP collection. A fresh context is isolated, not guaranteed neutral or unpersonalized.
+SERP capture uses a disposable visible Chromium Guest profile. The user manually opens each query; the program captures screenshots. It never reuses the user's default browser profile. The temporary profile is removed on completion, pause, error, or interruption.
 
-## Initial data model
+Page QA is separate. It uses fresh non-persistent Playwright contexts for article URLs from the immutable run snapshot and must only inspect owned/authorized sites.
 
-### articles
-- id (primary key)
-- title
-- url
-- keyword
-- created_at
+## Persistence and reliability
 
-### runs
-- id (primary key)
-- started_at
-- completed_at
-- locale
-- search_scope_pages
-- status
-- app_version
-- search_config_json
-- environment_metadata_json
+SQLite stores articles, immutable run snapshots, runs, search observations, Page QA checks, and report paths. Additive migrations preserve earlier databases. Screenshot paths, confidence, OCR text, and VLM analysis are persisted.
 
-### search_observations
-- id (primary key)
-- run_id (foreign key)
-- article_id (foreign key)
-- query_type
-- query_text
-- search_url
-- status
-- pages_inspected
-- organic_results_inspected
-- target_position
-- target_page
-- matched_url
-- observed_at
-- notes
-
-### page_checks
-- id (primary key)
-- run_id (foreign key)
-- article_id (foreign key)
-- status
-- http_status
-- final_url
-- page_title
-- canonical_url
-- content_detected
-- checked_at
-- error
-
-## Position calculation
-
-Position is entered by the operator as the one-based ordinal among confidently identified organic listings in the inspected result set. Ads and non-organic modules do not increment organic position. If the operator cannot confidently classify results, use INCONCLUSIVE. URL_DIAGNOSTIC positions are not keyword rankings.
-
-## Reliability and observability
-
-- Record only pages and organic listings actually inspected.
-- The maximum scope is ten pages per query.
-- Do not retry CAPTCHA or access-denied responses automatically.
-- Log run IDs and article IDs for traceability.
-- Persist each completed observation so partial runs remain useful.
-- Store raw HTML or screenshots only when necessary, with privacy-aware retention; never commit them to Git.
+Each query is saved immediately after its captured pages are analyzed. Previously saved article/query pairs are skipped on resume. A timeout before the first screenshot pauses without inventing a result. OCR/VLM failure stops the command while earlier observations remain. CAPTCHA/access denied is BLOCKED. Ambiguous classification or URL matching is INCONCLUSIVE. NOT_FOUND_IN_SCOPE does not mean NOT_INDEXED.

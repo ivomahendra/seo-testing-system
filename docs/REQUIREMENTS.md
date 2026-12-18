@@ -3,81 +3,48 @@
 ## Functional requirements
 
 ### FR-01 — Article input
+Read UTF-8 CSV with unique id, non-empty title, valid HTTP(S) URL, and one primary keyword.
 
-Read a UTF-8 CSV containing:
-- id: stable unique article identifier.
-- title: published article title.
-- url: canonical or preferred target URL (HTTP or HTTPS).
-- keyword: exactly one primary keyword.
+### FR-02 — Explicit run
+The operator starts each run manually. Store immutable article snapshots and exact search configuration.
 
-Reject missing values, duplicate IDs, malformed URLs, unsupported URL schemes, and empty titles or keywords.
+### FR-03 — Query definitions
+Create exact-title, URL-diagnostic, and primary-keyword queries per article. URL diagnostic is an indexing clue, not a keyword rank.
 
-### FR-02 — Manual execution
+### FR-04 — User-initiated Google observation
+Do not use Google Search API, Search Console API, SERP API, or automated Google query submission. The operator manually types each query and manually moves between result pages in Chromium Guest. The application may observe top-level URL metadata to verify query and page offset, but must not read SERP DOM/HTML or submit queries.
 
-The operator explicitly starts each run. The MVP does not schedule recurring jobs or run unattended.
+### FR-05 — Guest browser and cleanup
+Launch a temporary Chromium Guest session isolated from the user's personal browser profile. Automatically capture screenshot after the expected manually opened SERP is displayed. Close browser and delete temporary profile data on completion, pause, error, or interruption. Explain that remote server logs are not erased and SERPs are not guaranteed neutral.
 
-### FR-03 — Search configuration
+### FR-06 — OCR and local visual AI
+Use local Tesseract OCR for text evidence and local Ollama Qwen3-VL (default qwen3-vl:4b) for visual classification. No screenshot is sent to cloud services. Validate VLM output and cross-check it against OCR.
 
-Use a documented Indonesia-oriented configuration (Google domain, hl=id, gl=id) where supported. Persist the exact run configuration (domain, hl, gl, results per page, and maximum pages), generated URL for each observation, observation timestamp, and available non-identifying environment metadata (Python version/implementation, operating system, release, and machine architecture). Do not collect usernames, hostnames, or unrelated personal data. Locale parameters do not eliminate location or personalization effects.
+### FR-07 — Organic rank calculation
+Classify visible blocks as organic, advertisement, non-organic module, or uncertain. Python calculates ordinal position from verified organic listings only. Any uncertain block before target makes position INCONCLUSIVE. Match target URL conservatively; incomplete breadcrumbs cannot prove a match. URL diagnostic must never report keyword ranking.
 
-### FR-04 — Search types
+### FR-08 — Bounded pagination
+Allow operator inspection of up to the run's configured maximum of 1–10 pages. Operator navigates pagination manually. Program verifies expected query and page offset and captures each page automatically. Store actual pages inspected.
 
-For each article, define separate observations for:
-1. Exact title query (quoted title).
-2. Target URL/domain diagnostic query (for example, a site: query).
-3. Primary keyword query.
+### FR-09 — Status semantics
+Use FOUND, NOT_FOUND_IN_SCOPE, BLOCKED, and INCONCLUSIVE for SERP. CAPTCHA/access denied is BLOCKED and stops. Uncertain visual/OCR/URL evidence is INCONCLUSIVE. NOT_FOUND_IN_SCOPE applies only to screenshot pages actually inspected and is not equivalent to NOT_INDEXED.
 
-Measure the target URL's organic position for title and primary-keyword searches. The URL diagnostic query is an indexing clue only.
+### FR-10 — Evidence and persistence
+Store SQLite records for articles, runs, search observations, Page QA, and reports. Search observations include screenshot paths, OCR text, VLM analysis JSON, confidence, page count, organic count, position, matched URL, timestamps, and notes. Keep evidence local and exclude it from Git.
 
-### FR-05 — SERP scope and position
+### FR-11 — Page QA
+Use Playwright to inspect only supplied article URLs that the user owns or is explicitly authorized to test. Keep Page QA separate from SERP observation and indexing status.
 
-Inspect no more than ten result pages per query. Record pages/results actually inspected. Count organic listings only; exclude ads and non-organic modules. Record page number and absolute organic position when the exact target is found.
-
-The operator classifies results manually. If Google changes page structure, returns an unusual layout, blocks access, or organic listings cannot confidently be distinguished, record INCONCLUSIVE or BLOCKED. The MVP does not parse or scrape Google result pages.
-
-### FR-06 — URL matching
-
-Normalize scheme/host case and safe trailing-slash differences only. Do not silently equate different paths, query strings, or domains. Record redirects and canonical URL separately. Do not count a different URL as the target without a documented equivalence rule.
-
-### FR-07 — Page QA
-
-Open the supplied URL in an isolated browser context and record:
-- Navigation success and final URL.
-- HTTP response status when available.
-- Page title and canonical URL when available.
-- Main content presence and basic text length.
-- Document load and runtime errors where observable.
-- Image load summary where feasible.
-- Document readiness, observable uncaught runtime/console errors, and the configured desktop viewport (1365×900). The MVP does not perform screenshot comparison or visual-regression analysis.
-
-Page QA does not prove indexing. Optional scrolling is only a functional rendering check on owned/authorized pages, not a traffic or engagement simulation.
-
-### FR-08 — Persistence
-
-Store articles, runs, search observations, page QA observations, and report paths in SQLite. Store timestamps in UTC internally and display local time in reports.
-
-### FR-09 — TXT reporting
-
-Include run ID and timestamp, input article and keyword, search configuration and scope, per-query status and observed target position, page QA results, errors, blocks, limitations, and a cautious summary.
-
-### FR-10 — Failure handling
-
-Use explicit statuses: FOUND, NOT_FOUND_IN_SCOPE, BLOCKED, INCONCLUSIVE, PAGE_ERROR, PASS, and FAIL. Preserve partial results if a later step fails.
+### FR-12 — Reporting and resume
+Generate TXT reports with configuration, query URLs, evidence paths, confidence, SERP status/rank, Page QA, coverage, and limitations. Save each completed query immediately and skip completed query pairs on resume.
 
 ## Non-functional requirements
 
-- Python on Fedora Linux.
-- Playwright with Chromium for page QA.
-- Lightweight local SQLite storage.
-- No mandatory cloud service or API key for the MVP.
-- Clear logs without secrets or unnecessary personal data.
-- Unit tests for URL normalization, CSV validation, query construction, manual observation input/status semantics, persistence, migrations, and report generation.
-- Browser integration tests use controlled local fixtures; live page QA is restricted to owned or explicitly authorized pages.
-- Graceful shutdown and bounded timeouts.
-- No bypass of CAPTCHA, access controls, or anti-automation restrictions.
-
-## Operational constraints
-
-Google may limit automated access to Search. The implementation must use only a collection approach permitted by applicable terms and must stop when blocked. A human-assisted/manual SERP capture workflow is the fallback; the design must not assume unrestricted automated Google scraping.
-
-Search positions are observations for a particular time and environment, not universal rankings.
+- Python 3.12+, SQLite, Playwright/Chromium, Tesseract OCR, Ollama local.
+- No cloud API keys or screenshot upload.
+- Support Linux desktop and visible Chromium.
+- Bounded browser/model timeouts and graceful cleanup.
+- Unit tests use synthetic OCR/VLM fixtures and never query Google.
+- CI runs pytest and Ruff without requiring a live Ollama server.
+- Never bypass CAPTCHA, access controls, or anti-automation restrictions.
+- Preserve partial results after failure.
