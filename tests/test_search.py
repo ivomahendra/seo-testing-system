@@ -39,8 +39,10 @@ def test_locale_configuration_separates_language_and_country():
     assert config["gl"] == "us"
 
 
-def test_normalize_query_ignores_google_quote_encoding():
-    assert normalize_query('"Judul Artikel"') == normalize_query("Judul Artikel")
+def test_normalize_query_preserves_google_search_operators():
+    assert normalize_query('"Judul Artikel"') != normalize_query("Judul Artikel")
+    assert normalize_query('“Judul   Artikel”') == normalize_query('"Judul Artikel"')
+    assert normalize_query(" KEYWORD   UTAMA ") == normalize_query("keyword utama")
 
 
 def test_url_matching_remains_conservative():
