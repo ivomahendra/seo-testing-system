@@ -21,7 +21,7 @@
 - [x] Validate VLM output and OCR evidence; calculate organic rank deterministically.
 - [x] Record screenshot, OCR, confidence, VLM analysis, page count, and status.
 - [x] Preserve resume behavior and stop on CAPTCHA/access denied.
-- [ ] Complete CI and static verification after implementation.
+- [x] Complete CI and static verification after implementation.
 
 ## Phase 4 — Article Page QA
 - [x] Playwright Chromium lifecycle for owned/authorized pages.
@@ -31,7 +31,7 @@
 ## Phase 5 — Integration and release
 - [x] Integrate SERP capture, Page QA, resumable workflow, and TXT report.
 - [x] Update CLI and setup documentation for Arch Linux.
-- [ ] Finish static review and CI checks.
+- [x] Finish static review and CI checks.
 - [ ] Prepare pull request for user review.
 - [ ] User-approved merge and local pull.
 - [ ] Live manual acceptance test after implementation is complete.
