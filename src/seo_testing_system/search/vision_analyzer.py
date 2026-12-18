@@ -2,6 +2,7 @@
 
 import base64
 import json
+import math
 import re
 import urllib.error
 import urllib.request
@@ -47,6 +48,47 @@ def _parse_model_json(content: str) -> dict:
     return value
 
 
+def _validate_analysis(value: dict) -> dict:
+    """Reject malformed model output before it can influence an observation."""
+    page_type = value.get("page_type")
+    if page_type not in {"SERP", "CAPTCHA", "OTHER"}:
+        raise ValueError("Respons VLM memiliki page_type yang tidak dikenal.")
+    results = value.get("results", [])
+    complete = value.get("complete", False)
+    notes = value.get("notes", "")
+    if not isinstance(results, list) or not isinstance(complete, bool) or not isinstance(notes, str):
+        raise ValueError("Struktur respons VLM tidak sesuai schema.")
+    for index, item in enumerate(results):
+        if not isinstance(item, dict):
+            raise ValueError(f"Item hasil VLM ke-{index + 1} bukan objek.")
+        if not isinstance(item.get("title", ""), str) or not isinstance(item.get("visible_url", ""), str):
+            raise ValueError(f"Judul/URL hasil VLM ke-{index + 1} tidak valid.")
+        organic = item.get("is_organic")
+        if organic is not None and not isinstance(organic, bool):
+            raise ValueError(f"Klasifikasi organik hasil VLM ke-{index + 1} tidak valid.")
+        confidence = item.get("confidence")
+        if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
+            raise ValueError(f"Confidence hasil VLM ke-{index + 1} tidak valid.")
+        if not math.isfinite(confidence) or not 0 <= confidence <= 1:
+            raise ValueError(f"Confidence hasil VLM ke-{index + 1} di luar rentang 0–1.")
+    return {"page_type": page_type, "results": results, "complete": complete, "notes": notes}
+
+
+def _local_ollama_endpoint(value: str) -> str:
+    """Allow only a loopback HTTP endpoint so screenshots never go to a remote host."""
+    try:
+        parsed = urlsplit(value)
+        hostname = (parsed.hostname or "").lower().rstrip(".")
+        _ = parsed.port  # Validate malformed ports before constructing the request.
+    except ValueError as exc:
+        raise ValueError("URL Ollama tidak valid.") from exc
+    if (parsed.scheme != "http" or hostname not in {"localhost", "127.0.0.1", "::1"}
+            or parsed.username is not None or parsed.password is not None
+            or parsed.query or parsed.fragment):
+        raise ValueError("Ollama harus menggunakan endpoint HTTP loopback (localhost/127.0.0.1/::1).")
+    return value.rstrip("/")
+
+
 def analyze_screenshot(
     image_path: str | Path, ocr_text: str, *,
     model: str = "qwen3-vl:4b",
@@ -54,6 +96,7 @@ def analyze_screenshot(
     timeout_seconds: int = 600,
 ) -> dict:
     """Ask the local Ollama VLM to classify visible SERP blocks."""
+    endpoint = _local_ollama_endpoint(ollama_url)
     image = base64.b64encode(Path(image_path).read_bytes()).decode("ascii")
     payload = {
         "model": model, "stream": False, "format": "json",
@@ -65,7 +108,7 @@ def analyze_screenshot(
         "options": {"temperature": 0},
     }
     request = urllib.request.Request(
-        ollama_url.rstrip("/") + "/api/chat",
+        endpoint + "/api/chat",
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"}, method="POST",
     )
@@ -74,7 +117,15 @@ def analyze_screenshot(
             body = json.loads(response.read().decode("utf-8"))
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         raise RuntimeError(f"Tidak dapat menganalisis screenshot melalui Ollama lokal: {exc}") from exc
-    return _parse_model_json(body.get("message", {}).get("content", ""))
+    if not isinstance(body, dict) or body.get("done") is not True or body.get("done_reason") == "length":
+        raise RuntimeError("Generasi Ollama tidak selesai atau terpotong; hasil VLM ditolak.")
+    message = body.get("message")
+    if not isinstance(message, dict) or not isinstance(message.get("content"), str):
+        raise RuntimeError("Respons Ollama tidak memiliki konten pesan yang valid.")
+    try:
+        return _validate_analysis(_parse_model_json(message["content"]))
+    except (ValueError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"Respons VLM tidak valid: {exc}") from exc
 
 
 def _display_url(value: str) -> str:
