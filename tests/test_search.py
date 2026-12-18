@@ -1,12 +1,16 @@
 from urllib.parse import parse_qs, urlsplit
 
-from seo_testing_system.models import Article, ObservationStatus, QueryType
+from seo_testing_system.models import Article, ObservationStatus, QueryType, SearchObservation
 from seo_testing_system.search.manual_capture import run_manual_capture
 from seo_testing_system.search.query_builder import build_article_queries
 from seo_testing_system.search.search_url import build_google_search_url, normalize_query
 from seo_testing_system.search.url_matcher import urls_match
 from seo_testing_system.storage.database import initialize_database
-from seo_testing_system.storage.repository import create_run, load_run_report_data
+from seo_testing_system.storage.repository import (
+    create_run,
+    load_run_report_data,
+    save_search_observation,
+)
 
 
 def article():
@@ -205,3 +209,35 @@ def test_not_found_organic_count_includes_all_pages_when_next_page_times_out(tmp
     assert observation["status"] == ObservationStatus.NOT_FOUND_IN_SCOPE.value
     assert observation["pages_inspected"] == 2
     assert observation["organic_results_inspected"] == 5
+
+
+def test_capture_does_not_resume_a_run_with_existing_blocked_observation(tmp_path):
+    database = tmp_path / "blocked.db"
+    initialize_database(database)
+    run_id = create_run(database, [article()], app_version="0.2.0", run_id="run-blocked")
+    save_search_observation(
+        database,
+        run_id,
+        SearchObservation(
+            article_id="a-1",
+            query_type=QueryType.EXACT_TITLE,
+            query_text='"Judul Artikel"',
+            status=ObservationStatus.BLOCKED,
+        ),
+        notes="CAPTCHA/access denied",
+    )
+    messages = []
+
+    class SessionMustNotLaunch:
+        def __enter__(self):
+            raise AssertionError("Guest session tidak boleh dibuka kembali setelah BLOCKED.")
+
+    saved, paused = run_manual_capture(
+        str(database),
+        run_id,
+        output_fn=messages.append,
+        session_factory=SessionMustNotLaunch,
+    )
+
+    assert (saved, paused) == (0, True)
+    assert any("sudah memiliki observasi BLOCKED" in message for message in messages)
