@@ -74,10 +74,10 @@ def test_page_qa_browser_integration_records_runtime_and_document_signals(
     tmp_path, local_article_server
 ):
     pytest.importorskip("playwright.sync_api")
+    from seo_testing_system.browser.page_qa import run_page_qa
     from seo_testing_system.models import Article
     from seo_testing_system.storage.database import initialize_database
     from seo_testing_system.storage.repository import create_run, load_run_report_data
-    from seo_testing_system.browser.page_qa import run_page_qa
 
     database = tmp_path / "browser-integration.db"
     initialize_database(database)
