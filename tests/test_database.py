@@ -79,6 +79,16 @@ def test_initialize_database_adds_phase_four_columns_to_existing_page_checks(tmp
                 report_path TEXT
             );
             CREATE TABLE articles (id TEXT PRIMARY KEY);
+            CREATE TABLE search_observations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                run_id TEXT NOT NULL,
+                article_id TEXT NOT NULL,
+                query_type TEXT NOT NULL,
+                query_text TEXT NOT NULL,
+                status TEXT NOT NULL,
+                observed_at TEXT NOT NULL,
+                notes TEXT
+            );
             CREATE TABLE page_checks (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 run_id TEXT NOT NULL REFERENCES runs(id),
@@ -101,6 +111,11 @@ def test_initialize_database_adds_phase_four_columns_to_existing_page_checks(tmp
         columns = {
             row[1] for row in connection.execute("PRAGMA table_info(page_checks)")
         }
+    with sqlite3.connect(path) as connection:
+        search_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(search_observations)")
+        }
+    assert "search_url" in search_columns
     assert {
         "meta_description",
         "h1_count",
