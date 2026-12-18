@@ -2,7 +2,7 @@
 
 Aplikasi lokal untuk observasi visibilitas artikel di Google Search dan pengecekan teknis halaman website.
 
-**Status:** Phase 1–4 telah diimplementasikan dan diuji lokal. Workflow end-to-end tersedia untuk menjalankan atau melanjutkan SERP capture, page QA, dan laporan dalam satu perintah.
+**Status:** Implementasi MVP Phase 1–5 tersedia. Pengujian browser terkontrol dijalankan melalui fixture lokal di CI; verifikasi rilis akhir tetap menjadi tahap terpisah setelah implementasi selesai.
 
 ## Fitur saat ini
 
@@ -16,15 +16,18 @@ Aplikasi lokal untuk observasi visibilitas artikel di Google Search dan pengecek
 - Laporan TXT per run dengan zona waktu tampilan yang dapat dipilih.
 - Playwright page QA untuk URL artikel milik sendiri/yang diizinkan, memakai konteks browser sementara per artikel.
 - Analisis title, meta description, canonical, heading, jumlah kata, estimasi waktu baca, keyword, tautan, dan gambar.
-- Satu perintah workflow untuk menggabungkan seluruh tahapan dan melanjutkan run yang terjeda.\n- Resume page QA dengan melewati artikel yang hasilnya sudah tersimpan.\n- Laporan membedakan FOUND, NOT_FOUND_IN_SCOPE, BLOCKED, INCONCLUSIVE, PASS, FAIL, dan PAGE_ERROR.\n- Test otomatis dan lint.
+- Pencatatan document readiness, uncaught runtime errors, console errors, dan dimensi viewport desktop sebagai temuan.
+- Satu perintah workflow untuk menggabungkan seluruh tahapan dan melanjutkan run yang terjeda.
+- Resume page QA dengan melewati artikel yang hasilnya sudah tersimpan.
+- Laporan membedakan FOUND, NOT_FOUND_IN_SCOPE, BLOCKED, INCONCLUSIVE, PASS, FAIL, dan PAGE_ERROR.
+- Test otomatis dan lint; browser integration test menggunakan server fixture lokal.
 
 ## Kebutuhan
 
 - Python 3.12+
 - Linux (dikembangkan dan diuji pada Linux)
 - Git
-
-Playwright + Chromium bersifat opsional untuk page QA. Phase 3 menggunakan browser default dan tidak memerlukan Playwright.
+- Playwright + Chromium untuk page QA dan browser integration tests.
 
 ## Instalasi development
 
@@ -104,7 +107,11 @@ Analisis mencakup:
 - Kemunculan keyword utama pada konten utama.
 - Jumlah internal link dan external link.
 - Jumlah gambar, gambar tanpa alt, dan gambar yang gagal dimuat.
+- Status `document.readyState`, uncaught JavaScript page errors, dan pesan console error yang teramati.
+- Ukuran viewport desktop yang digunakan (1365×900).
 - Temuan disimpan sebagai metrik; teks lengkap artikel tidak disimpan.
+
+Runtime/console errors dicatat sebagai temuan diagnostik dan tidak otomatis mengubah PASS menjadi FAIL apabila HTTP dan konten utama memenuhi pemeriksaan dasar. Status PASS bukan jaminan tidak ada bug visual atau fungsional; viewport hanya mencatat ukuran area browser, bukan melakukan visual regression testing.
 
 Estimasi waktu baca adalah karakteristik panjang konten, bukan waktu tunggu browser. Sistem tidak menyimulasikan kunjungan, scrolling, atau dwell time. Page QA hanya membuka URL artikel yang diberikan; fitur ini tidak mengambil atau melakukan scraping hasil Google.
 
@@ -151,8 +158,10 @@ pytest
 ruff check .
 ```
 
+CI menginstal Playwright + Chromium dan menjalankan browser integration test terhadap HTTP fixture lokal; test tersebut tidak mengakses Google atau artikel publik.
+
 ## Batasan pengukuran
 
 Hasil pencarian adalah observasi pada waktu dan konfigurasi tertentu, bukan peringkat universal. Parameter locale Indonesia tidak menghilangkan variasi lokasi, personalisasi, atau data center. `NOT_FOUND_IN_SCOPE` tidak sama dengan `NOT_INDEXED`. Sistem tidak melakukan scraping Google dan tidak menyediakan mekanisme bypass CAPTCHA atau pemblokiran.
 
-Page QA terpisah dari status indexing. Sistem tidak mensimulasikan kunjungan atau dwell time untuk memanipulasi metrik.
+Page QA terpisah dari status indexing. Sistem tidak mensimulasikan kunjungan atau dwell time untuk memanipulasi metrik. Browser context yang dibuang hanya membersihkan cookie/storage lokal konteks; hal itu tidak menghapus log server atau riwayat layanan eksternal.
