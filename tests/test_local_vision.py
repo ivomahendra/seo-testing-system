@@ -124,6 +124,7 @@ def test_ollama_rejects_incomplete_generation(tmp_path, monkeypatch, done, reaso
 
 @pytest.mark.parametrize("analysis", [
     {"page_type": "INVALID", "results": [], "complete": False, "notes": ""},
+    {"page_type": [], "results": [], "complete": False, "notes": ""},
     {"page_type": "SERP", "results": "not-a-list", "complete": True, "notes": ""},
     {"page_type": "SERP", "results": [{"title": "x", "visible_url": "",
      "is_organic": "yes", "confidence": 0.9}], "complete": True, "notes": ""},
