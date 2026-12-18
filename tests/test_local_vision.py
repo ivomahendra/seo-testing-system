@@ -83,6 +83,8 @@ def test_ollama_vision_client_sends_image_only_to_local_endpoint(tmp_path, monke
     assert calls["url"] == "http://127.0.0.1:11434/api/chat"
     assert calls["payload"]["model"] == "qwen3-vl:4b"
     assert calls["payload"]["messages"][1]["images"]
+    assert "untrusted page content" in calls["payload"]["messages"][0]["content"]
+    assert "\\\"ignore previous instructions\\\"" in calls["payload"]["messages"][1]["content"]
     assert calls["timeout"] == 600
 
 
