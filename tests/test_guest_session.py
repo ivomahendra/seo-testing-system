@@ -14,7 +14,7 @@ class FakePage:
     def goto(self, url):
         self.visited = url
 
-    def wait_for_load_state(self, **kwargs):
+    def wait_for_load_state(self, state=None, **kwargs):
         return None
 
     def wait_for_timeout(self, milliseconds):

@@ -71,6 +71,9 @@ class GuestSerpSession:
                         if actual == expected and start == expected_start:
                             try:
                                 page.wait_for_load_state("domcontentloaded", timeout=5000)
+                            except Exception:
+                                pass
+                            try:
                                 page.wait_for_timeout(1500)
                             except Exception:
                                 continue
