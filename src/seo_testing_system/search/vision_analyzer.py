@@ -51,7 +51,7 @@ def analyze_screenshot(
     image_path: str | Path, ocr_text: str, *,
     model: str = "qwen3-vl:4b",
     ollama_url: str = "http://127.0.0.1:11434",
-    timeout_seconds: int = 240,
+    timeout_seconds: int = 600,
 ) -> dict:
     """Ask the local Ollama VLM to classify visible SERP blocks."""
     image = base64.b64encode(Path(image_path).read_bytes()).decode("ascii")
