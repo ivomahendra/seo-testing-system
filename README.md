@@ -110,7 +110,7 @@ seo-test page-qa --db data/seo_testing.db --run-id RUN_ID
 seo-test workflow --db data/seo_testing.db --run-id RUN_ID
 ~~~
 
-Workflow melanjutkan query yang belum selesai, menjalankan Page QA setelah seluruh query tercatat, lalu membuat laporan. Opsi --headed dan --timeout-ms tersedia untuk Page QA; opsi --model, --ollama-url, --browser-timeout-seconds, dan --evidence-dir tersedia untuk SERP.
+Workflow melanjutkan query yang belum selesai, menjalankan Page QA setelah seluruh query tercatat, lalu membuat laporan. Jika Page QA mengalami PAGE_ERROR (misalnya gangguan browser atau jaringan), run tetap RUNNING dan dapat dilanjutkan; percobaan terbaru akan diulang saat workflow dijalankan kembali. Riwayat percobaan sebelumnya tetap tersimpan. Hasil FAIL dan INCONCLUSIVE tetap dicatat sebagai hasil pemeriksaan, bukan error eksekusi yang otomatis diulang. Opsi --headed dan --timeout-ms tersedia untuk Page QA; opsi --model, --ollama-url, --browser-timeout-seconds, dan --evidence-dir tersedia untuk SERP.
 
 ## Laporan dan bukti
 

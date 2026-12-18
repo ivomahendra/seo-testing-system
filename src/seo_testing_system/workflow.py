@@ -8,6 +8,7 @@ from seo_testing_system.search.manual_capture import run_manual_capture
 from seo_testing_system.storage.repository import (
     connect_database,
     finish_run,
+    load_page_completed_article_ids,
     load_run_articles,
     load_run_report_data,
     set_report_path,
@@ -29,11 +30,8 @@ def _search_progress(database_path: str | Path, run_id: str) -> tuple[int, int]:
 
 def _page_progress(database_path: str | Path, run_id: str) -> tuple[int, int]:
     articles = load_run_articles(database_path, run_id)
-    with connect_database(database_path) as connection:
-        row = connection.execute(
-            "SELECT COUNT(DISTINCT article_id) FROM page_checks WHERE run_id=?", (run_id,)
-        ).fetchone()
-    return int(row[0]), len(articles)
+    completed = load_page_completed_article_ids(database_path, run_id)
+    return len(completed), len(articles)
 
 
 def run_workflow(
@@ -68,8 +66,10 @@ def run_workflow(
         destination = write_run_report(database_path, run_id, destination)
         set_report_path(database_path, run_id, str(destination))
         return {"status": "INCOMPLETE", "search_saved": saved, "search_completed": completed,
-                "search_expected": expected, "page_saved": page_saved, "page_failed": page_failed}
+                "search_expected": expected, "page_saved": page_saved, "page_failed": page_failed,
+                "page_completed": page_completed, "page_expected": page_expected}
     finish_run(database_path, run_id, status="COMPLETED", report_path=str(destination))
     write_run_report(database_path, run_id, destination)
     return {"status": "COMPLETED", "search_saved": saved, "search_completed": completed,
-            "search_expected": expected, "page_saved": page_saved, "page_failed": page_failed}
+            "search_expected": expected, "page_saved": page_saved, "page_failed": page_failed,
+            "page_completed": page_completed, "page_expected": page_expected}

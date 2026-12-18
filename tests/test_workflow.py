@@ -108,3 +108,56 @@ def test_workflow_rejects_a_run_that_is_already_completed(tmp_path):
     finish_run(database, run_id)
     with pytest.raises(ValueError, match="RUNNING"):
         run_workflow(database, run_id)
+
+
+def test_workflow_retries_prior_page_error_and_completes_on_success(tmp_path, monkeypatch):
+    database = tmp_path / "seo.db"
+    initialize_database(database)
+    run_id = create_run(database, [_article()], app_version="0.1.0", run_id="run-retry")
+    _save_all_search_observations(database, run_id)
+    save_page_check(database, run_id, "article-1", status="PAGE_ERROR", error="temporary failure")
+    monkeypatch.setattr(
+        "seo_testing_system.workflow.run_manual_capture", lambda *args, **kwargs: (0, False)
+    )
+    calls = []
+
+    def fake_page_qa(path, current_run_id, **kwargs):
+        calls.append(current_run_id)
+        save_page_check(
+            path, current_run_id, "article-1", status="PASS",
+            http_status=200, content_detected=True,
+        )
+        return 1, 0
+
+    monkeypatch.setattr("seo_testing_system.workflow.run_page_qa", fake_page_qa)
+    result = run_workflow(database, run_id, report_path=tmp_path / "retry.txt")
+
+    assert calls == [run_id]
+    assert result["status"] == "COMPLETED"
+    assert result["page_completed"] == result["page_expected"] == 1
+    assert load_run_report_data(database, run_id)["run"]["status"] == "COMPLETED"
+
+
+def test_workflow_remains_running_when_latest_page_qa_attempt_errors(tmp_path, monkeypatch):
+    database = tmp_path / "seo.db"
+    initialize_database(database)
+    run_id = create_run(database, [_article()], app_version="0.1.0", run_id="run-error")
+    _save_all_search_observations(database, run_id)
+    monkeypatch.setattr(
+        "seo_testing_system.workflow.run_manual_capture", lambda *args, **kwargs: (0, False)
+    )
+
+    def fake_page_qa(path, current_run_id, **kwargs):
+        save_page_check(
+            path, current_run_id, "article-1", status="PAGE_ERROR", error="temporary failure"
+        )
+        return 0, 1
+
+    monkeypatch.setattr("seo_testing_system.workflow.run_page_qa", fake_page_qa)
+    result = run_workflow(database, run_id, report_path=tmp_path / "interim.txt")
+    data = load_run_report_data(database, run_id)
+
+    assert result["status"] == "INCOMPLETE"
+    assert result["page_completed"] == 0
+    assert result["page_expected"] == 1
+    assert data["run"]["status"] == "RUNNING"
