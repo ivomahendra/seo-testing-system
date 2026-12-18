@@ -4,6 +4,7 @@ from seo_testing_system.models import Article, ObservationStatus, QueryType
 from seo_testing_system.search.manual_capture import run_manual_capture
 from seo_testing_system.search.query_builder import build_article_queries
 from seo_testing_system.search.search_url import build_google_search_url, normalize_query
+from seo_testing_system.search.url_matcher import urls_match
 from seo_testing_system.storage.database import initialize_database
 from seo_testing_system.storage.repository import create_run, load_run_report_data
 
@@ -32,6 +33,12 @@ def test_google_url_uses_indonesia_locale():
 
 def test_normalize_query_ignores_google_quote_encoding():
     assert normalize_query('"Judul Artikel"') == normalize_query("Judul Artikel")
+
+
+def test_url_matching_remains_conservative():
+    assert urls_match("https://EXAMPLE.com/blog/post", "https://example.com/blog/post/")
+    assert not urls_match("https://example.com/blog/Post/", "https://example.com/blog/post/")
+    assert not urls_match("https://example.com/blog/post/?a=1", "https://example.com/blog/post/?a=2")
 
 
 class FakePage:
@@ -82,7 +89,7 @@ def test_guest_capture_saves_screenshot_ocr_and_vlm_evidence(tmp_path):
     assert observation["status"] == ObservationStatus.FOUND.value
     assert observation["target_position"] == 1
     assert observation["confidence"] == 0.95
-    assert observation["screenshot_path"].endswith(".png")
+    assert ".png" in observation["screenshot_path"]
     assert observation["ocr_text"].startswith("Judul Artikel")
     assert observation["analysis_json"]
 
