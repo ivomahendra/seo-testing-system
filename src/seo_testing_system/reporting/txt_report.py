@@ -66,7 +66,7 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
             f"OCR text     : {'tersimpan' if item.get('ocr_text') else '-'}",
             f"OCR excerpt  : {(item.get('ocr_text') or '-')[:800]}",
             f"VLM JSON     : {'tersimpan di SQLite' if item.get('analysis_json') else '-'}",
-            f"Waktu        : {_local_time(item['observed_at'], timezone)},
+            f"Waktu        : {_local_time(item['observed_at'], timezone)}",
             f"Catatan      : {item['notes'] or '-'}", "",
         ])
     lines.extend(["PEMERIKSAAN HALAMAN", "-" * 52])
