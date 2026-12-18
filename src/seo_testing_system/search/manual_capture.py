@@ -1,247 +1,154 @@
-"""Sequential, human-assisted SERP observation and persistence."""
+"""Screenshot-based SERP observation in a disposable Chromium Guest session."""
 
-import time
-import webbrowser
-from collections.abc import Callable
-from dataclasses import replace
+import json
+import logging
+import re
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Callable
 
-from seo_testing_system.models import ObservationStatus, QueryType, SearchObservation
+from seo_testing_system.browser.guest_session import GuestSerpSession
+from seo_testing_system.models import QueryType, SearchObservation
+from seo_testing_system.search.ocr import extract_ocr_text
 from seo_testing_system.search.query_builder import build_article_queries
 from seo_testing_system.search.search_url import build_google_search_url
-from seo_testing_system.search.url_matcher import urls_match
+from seo_testing_system.search.vision_analyzer import analyze_screenshot, evaluate_serp_analysis
 from seo_testing_system.storage.repository import load_run_report_data, save_search_observation
 
+LOGGER = logging.getLogger(__name__)
 Input = Callable[[str], str]
 Output = Callable[[str], None]
-Sleep = Callable[[float], None]
 
 
-def _ask_int(
-    prompt: str,
-    minimum: int = 0,
-    maximum: int | None = None,
-    input_fn: Input = input,
-    output_fn: Output = print,
-) -> int | None:
-    """Ask for an integer; q safely stops the current run at every prompt."""
-    while True:
-        raw = input_fn(prompt).strip()
-        if raw.lower() == "q":
-            return None
-        try:
-            value = int(raw)
-        except ValueError:
-            output_fn("Masukkan bilangan bulat yang valid, atau q untuk berhenti.")
-            continue
-        if value < minimum or (maximum is not None and value > maximum):
-            limit = f" sampai {maximum}" if maximum is not None else " atau lebih"
-            output_fn(f"Nilai harus {minimum}{limit}, atau q untuk berhenti.")
-            continue
-        return value
-
-
-def _capture_one(
-    article_id: str,
-    article_url: str,
-    query_type: QueryType,
-    query_text: str,
-    scope: int,
-    input_fn: Input,
-    output_fn: Output,
-) -> tuple[SearchObservation, str | None] | None:
-    """Collect one observation. Returning None means the operator requested a pause."""
-    choices = {
-        "f": ObservationStatus.FOUND,
-        "n": ObservationStatus.NOT_FOUND_IN_SCOPE,
-        "b": ObservationStatus.BLOCKED,
-        "i": ObservationStatus.INCONCLUSIVE,
-    }
-    while True:
-        prompt = (
-            "Status [f=found, n=tidak ditemukan, b=blocked, "
-            "i=inkonklusif, q=berhenti]: "
-        )
-        choice = input_fn(prompt).strip().lower()
-        if choice == "q":
-            return None
-        if choice in choices:
-            status = choices[choice]
-            break
-        output_fn("Pilihan tidak dikenal. Masukkan f, n, b, i, atau q.")
-
-    min_pages = (
-        1
-        if status in {ObservationStatus.FOUND, ObservationStatus.NOT_FOUND_IN_SCOPE}
-        else 0
-    )
-    pages = _ask_int(
-        f"Jumlah halaman yang benar-benar diperiksa (0-{scope}; q=berhenti): ",
-        min_pages,
-        scope,
-        input_fn,
-        output_fn,
-    )
-    if pages is None:
-        return None
-
-    page = position = None
-    matched_url = None
-    notes = None
-
-    if status == ObservationStatus.FOUND:
-        page = _ask_int(
-            f"Halaman target (1-{pages}; q=berhenti): ",
-            1,
-            pages,
-            input_fn,
-            output_fn,
-        )
-        if page is None:
-            return None
-        position = _ask_int(
-            "Posisi absolut di antara listing organik (mulai 1; q=berhenti): ",
-            1,
-            input_fn=input_fn,
-            output_fn=output_fn,
-        )
-        if position is None:
-            return None
-        organic = _ask_int(
-            f"Jumlah listing organik yang diperiksa (minimal {position}; q=berhenti): ",
-            position,
-            input_fn=input_fn,
-            output_fn=output_fn,
-        )
-        if organic is None:
-            return None
-        candidate_url = input_fn("URL hasil yang ditemukan (q=berhenti): ").strip()
-        if candidate_url.lower() == "q":
-            return None
-        try:
-            matches_target = bool(candidate_url) and urls_match(article_url, candidate_url)
-        except ValueError:
-            matches_target = False
-        if not matches_target:
-            status = ObservationStatus.INCONCLUSIVE
-            notes = (
-                "URL kandidat kosong atau tidak valid/berbeda dari URL target; "
-                "tidak dihitung sebagai FOUND. "
-                f"Kandidat: {candidate_url or '(kosong)' }."
-            )
-            position = page = None
-        else:
-            matched_url = candidate_url
-        if query_type == QueryType.URL_DIAGNOSTIC and status == ObservationStatus.FOUND:
-            extra = (
-                "URL diagnostic adalah petunjuk kemunculan, "
-                "bukan pengukuran ranking keyword."
-            )
-            notes = f"{notes}; {extra}" if notes else extra
-    else:
-        organic = _ask_int(
-            "Jumlah listing organik yang benar-benar diperiksa (q=berhenti): ",
-            input_fn=input_fn,
-            output_fn=output_fn,
-        )
-        if organic is None:
-            return None
-
-    operator_notes = input_fn("Catatan (opsional; q=berhenti): ").strip()
-    if operator_notes.lower() == "q":
-        return None
-    if operator_notes:
-        notes = f"{notes}; {operator_notes}" if notes else operator_notes
-
-    observation = SearchObservation(
-        article_id=article_id,
-        query_type=query_type,
-        query_text=query_text,
-        status=status,
-        pages_inspected=pages,
-        organic_results_inspected=organic,
-        target_position=position,
-        target_page=page,
-        matched_url=matched_url,
-    )
-    return observation, notes
+def _safe_name(value: str) -> str:
+    return re.sub(r"[^a-zA-Z0-9_-]+", "_", value).strip("_")[:80] or "item"
 
 
 def run_manual_capture(
     database_path: str,
     run_id: str,
     *,
-    open_browser: bool = True,
-    delay_seconds: float = 0,
+    browser_timeout_seconds: int = 600,
+    model: str = "qwen3-vl:4b",
+    ollama_url: str = "http://127.0.0.1:11434",
+    evidence_dir: str | Path = "data/evidence",
     input_fn: Input = input,
     output_fn: Output = print,
-    sleep_fn: Sleep = time.sleep,
+    session_factory=GuestSerpSession,
+    ocr_fn=extract_ocr_text,
+    analyzer_fn=analyze_screenshot,
 ) -> tuple[int, bool]:
-    """Process all pending article queries sequentially and persist each result."""
-    if not 0 <= delay_seconds <= 3600:
-        raise ValueError("delay_seconds harus di antara 0 dan 3600 detik.")
-
+    """Observe pending queries; Google searches are always initiated manually by the user."""
+    if not 30 <= browser_timeout_seconds <= 3600:
+        raise ValueError("browser_timeout_seconds harus di antara 30 dan 3600 detik.")
     data = load_run_report_data(database_path, run_id)
     run = data["run"]
     if run["status"] != "RUNNING":
         raise ValueError(f"Run harus berstatus RUNNING, bukan {run['status']}.")
-    scope = int(run["search_scope_pages"])
     completed = {
         (item["article_id"], item["query_type"])
         for item in data["search_observations"]
     }
-    total_queries = len(data["articles"]) * len(QueryType)
+    total = len(data["articles"]) * len(QueryType)
     saved = 0
+    pending = [
+        (article, query_type, query_text)
+        for article in data["articles"]
+        for query_type, query_text in build_article_queries(article)
+        if (article["id"], query_type.value) not in completed
+    ]
+    if not pending:
+        return 0, False
 
-    for article_index, article in enumerate(data["articles"]):
-        for query_index, (query_type, query_text) in enumerate(
-            build_article_queries(article)
-        ):
-            sequence = article_index * len(QueryType) + query_index + 1
-            if (article["id"], query_type.value) in completed:
-                continue
+    root = Path(evidence_dir) / _safe_name(run_id)
+    output_fn("Chromium akan dibuka dalam Guest session sementara.")
+    output_fn("Program TIDAK mengirim kueri ke Google. Ketik setiap query sendiri di browser.")
+    output_fn("Setelah hasil tampil, screenshot akan diambil otomatis.")
+    try:
+        session_context = session_factory()
+        with session_context as session:
+            for index, (article, query_type, query_text) in enumerate(pending, start=1):
+                output_fn("\n" + "=" * 68)
+                output_fn(f"Progres: {index}/{len(pending)} query tersisa ({total} total)")
+                output_fn(f"Artikel: {article['title']} ({article['id']})")
+                output_fn(f"Jenis  : {query_type.value}")
+                output_fn(f"Masukkan query ini secara manual di Chromium Guest:")
+                output_fn(query_text)
+                command = input_fn("Tekan Enter untuk mulai menunggu SERP, atau q untuk jeda: ")
+                if command.strip().lower() == "q":
+                    return saved, True
+                page, state = session.wait_for_search(query_text, browser_timeout_seconds)
+                if state == "TIMEOUT":
+                    output_fn("Waktu tunggu habis. Tidak ada observasi yang disimpan.")
+                    return saved, True
 
-            search_url = build_google_search_url(query_text, run["locale"])
-            output_fn("\n" + "=" * 68)
-            output_fn(f"Progres : query {sequence}/{total_queries}")
-            output_fn(f"Artikel : {article['title']} ({article['id']})")
-            output_fn(f"Jenis   : {query_type.value}")
-            output_fn(f"Query   : {query_text}")
-            output_fn(f"URL     : {search_url}")
-            output_fn(f"Cakupan : maksimal {scope} halaman")
-            output_fn(
-                "Periksa listing organik saja; jangan hitung iklan atau modul non-organik."
-            )
-            output_fn(
-                "Jika CAPTCHA/access denied muncul, hentikan pemeriksaan dan pilih BLOCKED."
-            )
-            if open_browser:
-                try:
-                    webbrowser.open(search_url, new=2)
-                except webbrowser.Error as exc:
-                    output_fn(f"Browser tidak dapat dibuka otomatis: {exc}")
-
-            if delay_seconds:
-                output_fn(
-                    f"Waktu pemeriksaan SERP: {delay_seconds:g} detik. "
-                    "Silakan baca dan periksa hasil yang tampil."
+                stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+                filename = f"{_safe_name(article['id'])}_{query_type.value.lower()}_{stamp}.png"
+                screenshot_path = session.screenshot(page, root / filename)
+                if state == "BLOCKED":
+                    result = {
+                        "status": "BLOCKED", "organic_count": 0, "position": None,
+                        "matched_url": None, "confidence": 1.0,
+                        "notes": "Google menampilkan halaman /sorry; proses dihentikan.",
+                    }
+                    ocr_text, ocr_confidence, analysis = "", 0.0, {"page_type": "CAPTCHA"}
+                else:
+                    ocr_text, ocr_confidence = ocr_fn(screenshot_path)
+                    if re.search(
+                        r"unusual traffic|not a robot|verify you are human|captcha|access denied",
+                        ocr_text,
+                        re.IGNORECASE,
+                    ):
+                        result = {
+                            "status": "BLOCKED", "organic_count": 0, "position": None,
+                            "matched_url": None, "confidence": ocr_confidence,
+                            "notes": "OCR mendeteksi CAPTCHA atau access denied.",
+                        }
+                        analysis = {"page_type": "CAPTCHA"}
+                    else:
+                        analysis = analyzer_fn(
+                            screenshot_path, ocr_text, model=model, ollama_url=ollama_url
+                        )
+                        result = evaluate_serp_analysis(analysis, ocr_text, article["url"])
+                        result["confidence"] = round(
+                            min(result["confidence"], ocr_confidence), 4
+                        )
+                status = result["status"]
+                observation = SearchObservation(
+                    article_id=article["id"],
+                    query_type=query_type,
+                    query_text=query_text,
+                    status=status,
+                    pages_inspected=1 if state == "SERP" else 0,
+                    organic_results_inspected=result["organic_count"],
+                    target_position=result["position"],
+                    target_page=1 if result["position"] is not None else None,
+                    matched_url=result["matched_url"],
+                    search_url=build_google_search_url(query_text, run["locale"]),
+                    screenshot_path=str(screenshot_path),
+                    confidence=result["confidence"],
+                    ocr_text=ocr_text[:20000],
+                    analysis_json=json.dumps(
+                        {"vlm": analysis, "decision": {
+                            "status": str(status), "organic_count": result["organic_count"],
+                            "position": result["position"], "confidence": result["confidence"],
+                        }},
+                        ensure_ascii=False,
+                    ),
                 )
-                sleep_fn(delay_seconds)
-
-            captured = _capture_one(
-                article["id"],
-                article["url"],
-                query_type,
-                query_text,
-                scope,
-                input_fn,
-                output_fn,
-            )
-            if captured is None:
-                return saved, True
-            observation, notes = captured
-            observation = replace(observation, search_url=search_url)
-            save_search_observation(database_path, run_id, observation, notes=notes)
-            saved += 1
-            output_fn("Observasi tersimpan. Melanjutkan ke query berikutnya.")
-
+                notes = (
+                    f"{result['notes']} OCR confidence={ocr_confidence:.2f}; "
+                    f"VLM={model}; bukti={screenshot_path}"
+                )
+                save_search_observation(database_path, run_id, observation, notes=notes)
+                saved += 1
+                output_fn(f"Observasi tersimpan: {status}; bukti: {screenshot_path}")
+                if status == "BLOCKED":
+                    output_fn("Google membatasi akses. Tidak ada retry atau bypass.")
+                    return saved, True
+    except KeyboardInterrupt:
+        raise
+    except Exception:
+        LOGGER.exception("SERP capture gagal; observasi sebelumnya tetap tersimpan.")
+        raise
     return saved, False

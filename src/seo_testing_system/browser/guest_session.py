@@ -1,0 +1,97 @@
+"""Isolated Chromium Guest session for user-initiated Google SERP observation."""
+
+import tempfile
+import time
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from seo_testing_system.search.search_url import normalize_query
+
+
+class GuestSerpSession:
+    """Launch a disposable Chromium Guest window and capture user-opened SERPs.
+
+    The application never navigates to a Google query URL. The operator types
+    the displayed query in the browser; this class only observes the resulting
+    top-level URL and saves a screenshot.
+    """
+
+    def __init__(self, *, headless: bool = False, poll_seconds: float = 0.5):
+        self.headless = headless
+        self.poll_seconds = poll_seconds
+        self._temporary_profile = None
+        self._playwright = None
+        self._context = None
+
+    def __enter__(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError as exc:
+            raise RuntimeError(
+                'Playwright belum terpasang. Jalankan: pip install -e ".[browser]" '
+                "dan playwright install chromium."
+            ) from exc
+
+        self._temporary_profile = tempfile.TemporaryDirectory(prefix="seo-guest-")
+        self._playwright = sync_playwright().start()
+        try:
+            self._context = self._playwright.chromium.launch_persistent_context(
+                user_data_dir=self._temporary_profile.name,
+                headless=self.headless,
+                args=["--guest", "--no-first-run", "--disable-sync"],
+                viewport={"width": 1365, "height": 900},
+                locale="id-ID",
+                timezone_id="Asia/Jakarta",
+            )
+        except Exception:
+            self._playwright.stop()
+            self._playwright = None
+            self._temporary_profile.cleanup()
+            self._temporary_profile = None
+            raise
+        if not self._context.pages:
+            self._context.new_page()
+        self._context.pages[0].goto("about:blank")
+        return self
+
+    def wait_for_search(self, expected_query: str, timeout_seconds: int = 600):
+        """Wait for the operator to navigate a Guest tab to the expected Google query."""
+        deadline = time.monotonic() + timeout_seconds
+        expected = normalize_query(expected_query)
+        while time.monotonic() < deadline:
+            for page in list(self._context.pages):
+                url = urlsplit(page.url)
+                host = (url.hostname or "").lower()
+                if host.endswith("google.com") or host.endswith("google.co.id"):
+                    if url.path.startswith("/sorry"):
+                        return page, "BLOCKED"
+                    if url.path == "/search":
+                        actual = normalize_query(parse_qs(url.query).get("q", [""])[0])
+                        if actual == expected:
+                            try:
+                                page.wait_for_load_state("domcontentloaded", timeout=5000)
+                            except Exception:
+                                pass
+                            page.wait_for_timeout(1500)
+                            return page, "SERP"
+            time.sleep(self.poll_seconds)
+        return None, "TIMEOUT"
+
+    def screenshot(self, page, destination: str | Path) -> Path:
+        path = Path(destination)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(path), full_page=True, animations="disabled")
+        return path
+
+    def __exit__(self, exc_type, exc, traceback):
+        try:
+            if self._context is not None:
+                self._context.close()
+        finally:
+            if self._playwright is not None:
+                self._playwright.stop()
+            if self._temporary_profile is not None:
+                self._temporary_profile.cleanup()
+        self._context = None
+        self._playwright = None
+        self._temporary_profile = None

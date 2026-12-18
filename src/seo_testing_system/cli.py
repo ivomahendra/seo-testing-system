@@ -1,4 +1,4 @@
-"""Command-line interface for local SEO test preparation and reports."""
+"""Command-line interface for SEO observations and article QA."""
 
 import argparse
 import logging
@@ -16,71 +16,52 @@ from seo_testing_system.storage.repository import create_run, set_report_path
 from seo_testing_system.workflow import run_workflow
 
 
+def _add_serp_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--browser-timeout-seconds", type=int, default=600,
+                        help="Batas menunggu operator membuka SERP (30–3600 detik).")
+    parser.add_argument("--model", default="qwen3-vl:4b", help="Model VLM Ollama lokal.")
+    parser.add_argument("--ollama-url", default="http://127.0.0.1:11434",
+                        help="Base URL Ollama lokal.")
+    parser.add_argument("--evidence-dir", default="data/evidence",
+                        help="Direktori screenshot bukti lokal.")
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="seo-test",
-        description=f"{APP_NAME} — validasi input, simpan run, dan buat laporan.",
-    )
+    parser = argparse.ArgumentParser(prog="seo-test",
+        description=f"{APP_NAME} — observasi SERP visual dan page QA.")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    subparsers = parser.add_subparsers(dest="command", required=True)
-
-    validate = subparsers.add_parser("validate", help="Validasi file CSV artikel.")
-    validate.add_argument("--input", required=True, help="Path file CSV.")
-
-    init_db = subparsers.add_parser("init-db", help="Buat atau perbarui database SQLite lokal.")
-    init_db.add_argument("--db", default="data/seo_testing.db", help="Path database.")
-
-    start = subparsers.add_parser("create-run", help="Simpan artikel dan buat run manual.")
-    start.add_argument("--input", required=True, help="Path file CSV artikel.")
-    start.add_argument("--db", default="data/seo_testing.db", help="Path database.")
-    start.add_argument("--run-id", help="ID run opsional; dibuat otomatis jika tidak diisi.")
-    start.add_argument("--locale", default="id-ID", help="Locale pengamatan (default: id-ID).")
-    start.add_argument("--pages", type=int, default=10, help="Batas halaman SERP (1–10).")
-
-    search = subparsers.add_parser(
-        "search-run", help="Catat hasil Google SERP secara manual berbantuan browser."
-    )
-    search.add_argument("--db", default="data/seo_testing.db", help="Path database.")
-    search.add_argument("--run-id", required=True, help="ID run yang akan diproses.")
-    search.add_argument("--no-open", action="store_true", help="Jangan buka browser otomatis.")
-    search.add_argument(
-        "--delay-seconds",
-        type=float,
-        default=30,
-        metavar="SECONDS",
-        help="Waktu pemeriksaan manual per query dalam detik (0–3600; default: 30).",
-    )
-
-    page_qa = subparsers.add_parser(
-        "page-qa", help="Periksa halaman artikel milik sendiri dengan Chromium."
-    )
-    page_qa.add_argument("--db", default="data/seo_testing.db", help="Path database.")
-    page_qa.add_argument("--run-id", required=True, help="ID run yang akan diperiksa.")
-    page_qa.add_argument("--headed", action="store_true", help="Tampilkan jendela Chromium.")
-    page_qa.add_argument("--timeout-ms", type=int, default=30000, help="Timeout navigasi.")
-
-    workflow = subparsers.add_parser(
-        "workflow", help="Jalankan atau lanjutkan seluruh workflow SEO untuk satu run."
-    )
-    workflow.add_argument("--db", default="data/seo_testing.db", help="Path database.")
-    workflow.add_argument("--run-id", required=True, help="ID run yang akan diproses.")
-    workflow.add_argument("--report", help="Path output laporan TXT.")
-    workflow.add_argument(
-        "--no-open", action="store_true", help="Jangan buka browser SERP otomatis."
-    )
-    workflow.add_argument(
-        "--delay-seconds", type=float, default=30, metavar="SECONDS",
-        help="Waktu pemeriksaan manual per query dalam detik (0–3600; default: 30).",
-    )
-    workflow.add_argument("--headed", action="store_true", help="Tampilkan jendela Chromium.")
-    workflow.add_argument("--timeout-ms", type=int, default=30000, help="Timeout navigasi.")
-
-    report = subparsers.add_parser("report", help="Buat laporan TXT dari run tersimpan.")
-    report.add_argument("--db", default="data/seo_testing.db", help="Path database.")
-    report.add_argument("--run-id", required=True, help="ID run yang akan dilaporkan.")
-    report.add_argument("--output", help="Path output TXT.")
-    report.add_argument("--timezone", default="Asia/Jakarta", help="Zona waktu tampilan.")
-
+    commands = parser.add_subparsers(dest="command", required=True)
+    validate = commands.add_parser("validate", help="Validasi file CSV artikel.")
+    validate.add_argument("--input", required=True)
+    init_db = commands.add_parser("init-db", help="Siapkan database SQLite.")
+    init_db.add_argument("--db", default="data/seo_testing.db")
+    start = commands.add_parser("create-run", help="Simpan artikel dan buat run.")
+    start.add_argument("--input", required=True)
+    start.add_argument("--db", default="data/seo_testing.db")
+    start.add_argument("--run-id")
+    start.add_argument("--locale", default="id-ID")
+    start.add_argument("--pages", type=int, default=10)
+    search = commands.add_parser("search-run", help="Observasi SERP melalui Chromium Guest.")
+    search.add_argument("--db", default="data/seo_testing.db")
+    search.add_argument("--run-id", required=True)
+    _add_serp_options(search)
+    page = commands.add_parser("page-qa", help="Periksa halaman milik sendiri/authorized.")
+    page.add_argument("--db", default="data/seo_testing.db")
+    page.add_argument("--run-id", required=True)
+    page.add_argument("--headed", action="store_true")
+    page.add_argument("--timeout-ms", type=int, default=30000)
+    workflow = commands.add_parser("workflow", help="Jalankan atau lanjutkan seluruh workflow.")
+    workflow.add_argument("--db", default="data/seo_testing.db")
+    workflow.add_argument("--run-id", required=True)
+    workflow.add_argument("--report")
+    _add_serp_options(workflow)
+    workflow.add_argument("--headed", action="store_true")
+    workflow.add_argument("--timeout-ms", type=int, default=30000)
+    report = commands.add_parser("report", help="Buat laporan TXT.")
+    report.add_argument("--db", default="data/seo_testing.db")
+    report.add_argument("--run-id", required=True)
+    report.add_argument("--output")
+    report.add_argument("--timezone", default="Asia/Jakarta")
     return parser
 
 
@@ -94,10 +75,7 @@ def main() -> int:
             logging.error("%s", exc)
             return 2
         logging.info("Valid: %d artikel siap diproses.", len(articles))
-        for article in articles:
-            logging.info("- %s | %s | keyword: %s", article.id, article.url, article.keyword)
         return 0
-
     if args.command == "init-db":
         try:
             initialize_database(args.db)
@@ -106,83 +84,57 @@ def main() -> int:
             return 2
         logging.info("Database siap: %s", args.db)
         return 0
-
     if args.command == "create-run":
         try:
             articles = load_articles(args.input)
             initialize_database(args.db)
-            run_id = create_run(
-                args.db,
-                articles,
-                app_version=__version__,
-                locale=args.locale,
-                search_scope_pages=args.pages,
-                run_id=args.run_id,
-            )
+            run_id = create_run(args.db, articles, __version__, args.locale, args.pages, args.run_id)
         except (CSVValidationError, OSError, sqlite3.Error, ValueError) as exc:
             logging.error("Gagal membuat run: %s", exc)
             return 2
         logging.info("Run dibuat: %s (%d artikel).", run_id, len(articles))
         return 0
-
     if args.command == "search-run":
         try:
-            saved, stopped = run_manual_capture(
-                args.db,
-                args.run_id,
-                open_browser=not args.no_open,
-                delay_seconds=args.delay_seconds,
+            saved, paused = run_manual_capture(
+                args.db, args.run_id, browser_timeout_seconds=args.browser_timeout_seconds,
+                model=args.model, ollama_url=args.ollama_url, evidence_dir=args.evidence_dir,
             )
         except KeyboardInterrupt:
-            logging.warning("Dihentikan pengguna. Observasi yang sudah tersimpan tetap aman.")
+            logging.warning("Dihentikan. Observasi yang telah tersimpan tetap aman.")
             return 130
-        except (OSError, sqlite3.Error, ValueError) as exc:
+        except (OSError, sqlite3.Error, ValueError, RuntimeError) as exc:
             logging.error("Gagal menjalankan observasi SERP: %s", exc)
             return 2
-        logging.info("Observasi baru tersimpan: %d.", saved)
-        if stopped:
-            logging.info(
-                "Run dihentikan sebelum seluruh query selesai; "
-                "jalankan kembali untuk melanjutkan."
-            )
-        else:
-            logging.info("Seluruh query yang tersisa sudah diproses.")
+        logging.info("Observasi tersimpan: %d; dijeda: %s", saved, paused)
         return 0
-
     if args.command == "page-qa":
         try:
-            saved, failed = run_page_qa(
-                args.db,
-                args.run_id,
-                headless=not args.headed,
-                timeout_ms=args.timeout_ms,
-            )
+            saved, failed = run_page_qa(args.db, args.run_id, headless=not args.headed,
+                                        timeout_ms=args.timeout_ms)
         except (OSError, sqlite3.Error, ValueError, RuntimeError) as exc:
             logging.error("Gagal menjalankan page QA: %s", exc)
             return 2
         logging.info("Page QA tersimpan: %d; gagal/tidak lengkap: %d.", saved, failed)
         return 0 if failed == 0 else 1
-
     if args.command == "workflow":
         try:
             result = run_workflow(
                 args.db, args.run_id, report_path=args.report,
-                open_browser=not args.no_open, delay_seconds=args.delay_seconds,
+                browser_timeout_seconds=args.browser_timeout_seconds, model=args.model,
+                ollama_url=args.ollama_url, evidence_dir=args.evidence_dir,
                 headless=not args.headed, timeout_ms=args.timeout_ms,
             )
         except KeyboardInterrupt:
-            logging.warning("Workflow dihentikan. Hasil yang sudah tersimpan tetap aman.")
+            logging.warning("Workflow dihentikan. Hasil tersimpan tetap aman.")
             return 130
         except (OSError, sqlite3.Error, ValueError, RuntimeError) as exc:
             logging.error("Workflow gagal: %s", exc)
             return 2
-        logging.info(
-            "Workflow %s | SERP %d/%d query | Page QA tersimpan %d; gagal %d.",
+        logging.info("Workflow %s | SERP %d/%d | Page QA tersimpan %d; gagal %d.",
             result["status"], result["search_completed"], result["search_expected"],
-            result["page_saved"], result["page_failed"],
-        )
+            result["page_saved"], result["page_failed"])
         return 0 if result["status"] in {"COMPLETED", "PAUSED"} else 1
-
     if args.command == "report":
         output = args.output or f"reports/{args.run_id}.txt"
         try:
@@ -193,7 +145,6 @@ def main() -> int:
             return 2
         logging.info("Laporan dibuat: %s", destination)
         return 0
-
     return 2
 
 

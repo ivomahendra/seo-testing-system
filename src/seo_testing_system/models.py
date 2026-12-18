@@ -40,6 +40,10 @@ class SearchObservation:
     target_page: int | None = None
     matched_url: str | None = None
     search_url: str | None = None
+    screenshot_path: str | None = None
+    confidence: float | None = None
+    ocr_text: str | None = None
+    analysis_json: str | None = None
 
     def __post_init__(self) -> None:
         if self.pages_inspected < 0 or self.organic_results_inspected < 0:
@@ -50,3 +54,5 @@ class SearchObservation:
             raise ValueError("Nomor halaman harus dimulai dari 1.")
         if self.status == ObservationStatus.FOUND and self.target_position is None:
             raise ValueError("Status FOUND wajib punya posisi organik.")
+        if self.confidence is not None and not 0 <= self.confidence <= 1:
+            raise ValueError("Confidence harus berada pada rentang 0 sampai 1.")

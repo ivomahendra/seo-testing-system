@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "seo-testing-system"
-version = "0.1.0"
-description = "Local SEO visibility observations and website QA"
+version = "0.2.0"
+description = "Local screenshot-based SEO visibility observations and website QA"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = []
