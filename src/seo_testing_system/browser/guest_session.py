@@ -52,7 +52,13 @@ class GuestSerpSession:
             for page in list(self._context.pages):
                 url = urlsplit(page.url)
                 host = (url.hostname or "").lower()
-                if host.endswith(("google.com", "google.co.id")):
+                is_google = (
+                    host == "google.com"
+                    or host.endswith(".google.com")
+                    or host == "google.co.id"
+                    or host.endswith(".google.co.id")
+                )
+                if is_google:
                     if url.path.startswith("/sorry"):
                         return page, "BLOCKED"
                     if url.path == "/search":

@@ -105,7 +105,8 @@ def run_manual_capture(
                 ocr_text, ocr_confidence = ocr_fn(screenshot_path)
                 ocr_parts.append(ocr_text[:20000])
                 confidence_values.append(ocr_confidence)
-                if re.search(r"unusual traffic|not a robot|verify you are human|captcha|access denied",
+                if re.search(r"unusual traffic|not a robot|verify.*human|captcha|access denied|"
+                             r"lalu lintas yang tidak biasa|bukan robot|akses ditolak",
                              ocr_text, re.IGNORECASE):
                     final_result = {
                         "status": ObservationStatus.BLOCKED, "organic_count": organic_before,
