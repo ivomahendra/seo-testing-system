@@ -92,6 +92,20 @@ def _local_ollama_endpoint(value: str) -> str:
     return value.rstrip("/")
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Prevent a loopback Ollama endpoint from redirecting screenshot POSTs elsewhere."""
+
+    def redirect_request(self, request, file_pointer, code, message, headers, new_url):
+        raise urllib.error.HTTPError(
+            request.full_url, code, "Redirect ditolak untuk endpoint Ollama lokal.", headers, file_pointer
+        )
+
+
+def _open_local_request(request: urllib.request.Request, timeout: int):
+    opener = urllib.request.build_opener(_NoRedirectHandler)
+    return opener.open(request, timeout=timeout)
+
+
 def analyze_screenshot(
     image_path: str | Path, ocr_text: str, *,
     model: str = "qwen3-vl:4b",
@@ -120,7 +134,7 @@ def analyze_screenshot(
         headers={"Content-Type": "application/json"}, method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
+        with _open_local_request(request, timeout_seconds) as response:
             body = json.loads(response.read().decode("utf-8"))
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         raise RuntimeError(f"Tidak dapat menganalisis screenshot melalui Ollama lokal: {exc}") from exc
