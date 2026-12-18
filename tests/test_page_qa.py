@@ -102,3 +102,30 @@ def test_page_qa_browser_integration_records_runtime_and_document_signals(
     assert "DOCUMENT_LOAD_COMPLETE" in findings
     assert "DESKTOP_VIEWPORT_1365X900" in findings
     assert "RUNTIME_PAGE_ERROR: fixture runtime failure" in findings
+
+
+def test_page_qa_completion_uses_latest_attempt_and_retries_page_errors(tmp_path):
+    from seo_testing_system.models import Article
+    from seo_testing_system.storage.database import initialize_database
+    from seo_testing_system.storage.repository import (
+        create_run,
+        load_page_completed_article_ids,
+        save_page_check,
+    )
+
+    database = tmp_path / "page-retry.db"
+    initialize_database(database)
+    run_id = create_run(
+        database,
+        [Article("article-1", "Judul", "https://example.com/post/", "keyword")],
+        app_version="0.1.0",
+    )
+
+    save_page_check(database, run_id, "article-1", status="PAGE_ERROR", error="temporary failure")
+    assert load_page_completed_article_ids(database, run_id) == set()
+
+    save_page_check(database, run_id, "article-1", status="PASS", http_status=200)
+    assert load_page_completed_article_ids(database, run_id) == {"article-1"}
+
+    save_page_check(database, run_id, "article-1", status="PAGE_ERROR", error="later failure")
+    assert load_page_completed_article_ids(database, run_id) == set()
