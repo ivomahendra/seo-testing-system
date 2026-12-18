@@ -10,6 +10,7 @@ from seo_testing_system.storage.repository import (
     finish_run,
     load_run_articles,
     load_run_report_data,
+    load_page_completed_article_ids,
     set_report_path,
 )
 
@@ -29,11 +30,8 @@ def _search_progress(database_path: str | Path, run_id: str) -> tuple[int, int]:
 
 def _page_progress(database_path: str | Path, run_id: str) -> tuple[int, int]:
     articles = load_run_articles(database_path, run_id)
-    with connect_database(database_path) as connection:
-        row = connection.execute(
-            "SELECT COUNT(DISTINCT article_id) FROM page_checks WHERE run_id=?", (run_id,)
-        ).fetchone()
-    return int(row[0]), len(articles)
+    completed = load_page_completed_article_ids(database_path, run_id)
+    return len(completed), len(articles)
 
 
 def run_workflow(
