@@ -68,6 +68,9 @@ def test_manual_capture_saves_each_observation_and_can_resume(tmp_path):
     assert len(data["search_observations"]) == 1
     assert data["search_observations"][0]["status"] == ObservationStatus.FOUND.value
     assert data["search_observations"][0]["target_position"] == 5
+    assert data["search_observations"][0]["search_url"].startswith(
+        "https://www.google.co.id/search?"
+    )
 
 
 def test_different_candidate_url_is_not_counted_as_found(tmp_path):
