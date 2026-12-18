@@ -33,7 +33,7 @@ def run_manual_capture(
     session_factory=GuestSerpSession, ocr_fn=extract_ocr_text,
     analyzer_fn=analyze_screenshot,
 ) -> tuple[int, bool]:
-    """Observe pending queries; Google searches are always initiated manually."""
+    """Observe pending queries; Google searches and pagination are initiated manually."""
     if not 30 <= browser_timeout_seconds <= 3600:
         raise ValueError("browser_timeout_seconds harus di antara 30 dan 3600 detik.")
     data = load_run_report_data(database_path, run_id)
@@ -49,11 +49,13 @@ def run_manual_capture(
     ]
     if not pending:
         return 0, False
+    max_pages = int(run["search_scope_pages"])
     root = Path(evidence_dir) / _safe_name(run_id)
     output_fn("Chromium Guest sementara akan dibuka.")
     output_fn("Program tidak mengirim kueri ke Google. Ketik query yang ditampilkan secara manual.")
-    output_fn("Screenshot akan diambil otomatis setelah SERP yang sesuai terdeteksi.")
+    output_fn("Screenshot diambil otomatis; perpindahan halaman hasil juga dilakukan manual.")
     saved = 0
+    pause_after_current = False
     with session_factory() as session:
         for index, (article, query_type, query_text) in enumerate(pending, start=1):
             output_fn("\n" + "=" * 68)
@@ -62,58 +64,130 @@ def run_manual_capture(
             output_fn(f"Jenis  : {query_type.value}")
             output_fn("Masukkan query berikut secara manual di Chromium Guest:")
             output_fn(query_text)
-            if input_fn("Tekan Enter untuk mulai menunggu SERP, atau q untuk jeda: ").strip().lower() == "q":
+            if input_fn("Tekan Enter untuk menunggu SERP, atau q untuk jeda: ").strip().lower() == "q":
                 return saved, True
-            page, state = session.wait_for_search(query_text, browser_timeout_seconds)
-            if state == "TIMEOUT":
-                output_fn("Waktu tunggu habis; tidak ada observasi untuk query ini.")
-                return saved, True
-            stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-            filename = f"{_safe_name(article['id'])}_{query_type.value.lower()}_{stamp}.png"
-            screenshot_path = session.screenshot(page, root / filename)
-            if state == "BLOCKED":
-                result = {"status": "BLOCKED", "organic_count": 0, "position": None,
-                          "matched_url": None, "confidence": 1.0,
-                          "notes": "Google menampilkan halaman pembatasan /sorry."}
-                ocr_text, ocr_confidence, analysis = "", 0.0, {"page_type": "CAPTCHA"}
-            else:
+
+            page_index = 1
+            organic_before = 0
+            screenshots = []
+            page_records = []
+            ocr_parts = []
+            confidence_values = []
+            final_result = None
+            while page_index <= max_pages:
+                page, state = session.wait_for_search(
+                    query_text, browser_timeout_seconds, expected_start=(page_index - 1) * 10
+                )
+                if state == "TIMEOUT":
+                    if page_index == 1:
+                        output_fn("Waktu tunggu habis; query ini belum memiliki observasi.")
+                        return saved, True
+                    output_fn("Halaman berikutnya tidak terdeteksi; menyimpan cakupan yang telah diamati.")
+                    break
+
+                stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+                filename = (
+                    f"{_safe_name(article['id'])}_{query_type.value.lower()}_"
+                    f"page{page_index}_{stamp}.png"
+                )
+                screenshot_path = session.screenshot(page, root / filename)
+                screenshots.append(str(screenshot_path))
+                if state == "BLOCKED":
+                    final_result = {
+                        "status": "BLOCKED", "organic_count": organic_before, "position": None,
+                        "matched_url": None, "confidence": 1.0,
+                        "notes": "Google menampilkan halaman pembatasan /sorry.",
+                    }
+                    page_records.append({"page": page_index, "page_type": "CAPTCHA"})
+                    break
+
                 ocr_text, ocr_confidence = ocr_fn(screenshot_path)
+                ocr_parts.append(ocr_text[:20000])
+                confidence_values.append(ocr_confidence)
                 if re.search(r"unusual traffic|not a robot|verify you are human|captcha|access denied",
                              ocr_text, re.IGNORECASE):
-                    result = {"status": "BLOCKED", "organic_count": 0, "position": None,
-                              "matched_url": None, "confidence": ocr_confidence,
-                              "notes": "OCR mendeteksi CAPTCHA atau access denied."}
-                    analysis = {"page_type": "CAPTCHA"}
-                else:
-                    analysis = analyzer_fn(screenshot_path, ocr_text, model=model,
-                                           ollama_url=ollama_url)
-                    result = evaluate_serp_analysis(
-                        analysis, ocr_text, article["url"],
-                        measure_position=query_type != QueryType.URL_DIAGNOSTIC,
-                    )
-                    result["confidence"] = round(min(result["confidence"], ocr_confidence), 4)
-            status = result["status"]
+                    final_result = {
+                        "status": "BLOCKED", "organic_count": organic_before, "position": None,
+                        "matched_url": None, "confidence": ocr_confidence,
+                        "notes": "OCR mendeteksi CAPTCHA atau access denied.",
+                    }
+                    page_records.append({"page": page_index, "page_type": "CAPTCHA"})
+                    break
+
+                analysis = analyzer_fn(screenshot_path, ocr_text, model=model, ollama_url=ollama_url)
+                result = evaluate_serp_analysis(
+                    analysis, ocr_text, article["url"],
+                    measure_position=query_type != QueryType.URL_DIAGNOSTIC,
+                )
+                page_records.append({
+                    "page": page_index, "screenshot": str(screenshot_path),
+                    "ocr_text": ocr_text[:20000], "ocr_confidence": ocr_confidence,
+                    "vlm": analysis, "decision": {
+                        "status": str(result["status"]),
+                        "organic_count": result["organic_count"],
+                        "local_position": result["position"],
+                        "confidence": result["confidence"],
+                    },
+                })
+                if result["status"] == "FOUND":
+                    if result["position"] is not None:
+                        result["position"] += organic_before
+                    result["organic_count"] += organic_before
+                    final_result = result
+                    break
+                final_result = result
+                if result["status"] != "NOT_FOUND_IN_SCOPE":
+                    break
+                organic_before += result["organic_count"]
+                if page_index >= max_pages:
+                    break
+                command = input_fn(
+                    f"Target belum ditemukan. Untuk halaman {page_index + 1}, "
+                    "buka halaman berikutnya di Chromium lalu tekan Enter; q untuk selesai: "
+                ).strip().lower()
+                if command == "q":
+                    pause_after_current = True
+                    break
+                page_index += 1
+
+            if final_result is None:
+                continue
+            all_ocr = "\n".join(ocr_parts)
+            combined_confidence = min(confidence_values) if confidence_values else final_result["confidence"]
+            status = final_result["status"]
             observation = SearchObservation(
                 article_id=article["id"], query_type=query_type, query_text=query_text,
-                status=status, pages_inspected=1 if state == "SERP" else 0,
-                organic_results_inspected=result["organic_count"],
-                target_position=result["position"],
-                target_page=1 if result["position"] is not None else None,
-                matched_url=result["matched_url"],
+                status=status, pages_inspected=len(screenshots),
+                organic_results_inspected=final_result["organic_count"],
+                target_position=final_result["position"],
+                target_page=page_index if final_result["position"] is not None else None,
+                matched_url=final_result["matched_url"],
                 search_url=build_google_search_url(query_text, run["locale"]),
-                screenshot_path=str(screenshot_path), confidence=result["confidence"],
-                ocr_text=ocr_text[:20000],
-                analysis_json=json.dumps({"vlm": analysis, "decision": {
-                    "status": str(status), "organic_count": result["organic_count"],
-                    "position": result["position"], "confidence": result["confidence"],
+                screenshot_path=json.dumps(screenshots, ensure_ascii=False),
+                confidence=round(min(final_result["confidence"], combined_confidence), 4),
+                ocr_text=all_ocr[:20000],
+                analysis_json=json.dumps({"pages": page_records, "decision": {
+                    "status": str(status), "organic_count": final_result["organic_count"],
+                    "position": final_result["position"], "target_page": observation_page(
+                        final_result["position"], page_index
+                    ), "confidence": final_result["confidence"],
                 }}, ensure_ascii=False),
             )
-            notes = (f"{result['notes']} OCR confidence={ocr_confidence:.2f}; "
-                     f"VLM={model}; bukti={screenshot_path}")
+            notes = (
+                f"{final_result['notes']} Halaman diamati={len(screenshots)}/{max_pages}; "
+                f"VLM={model}; bukti lokal disimpan."
+            )
             save_search_observation(database_path, run_id, observation, notes=notes)
             saved += 1
-            output_fn(f"Observasi tersimpan: {status}; bukti: {screenshot_path}")
+            output_fn(f"Observasi tersimpan: {status}; halaman diamati: {len(screenshots)}.")
             if status == "BLOCKED":
                 output_fn("Google membatasi akses. Program berhenti tanpa retry atau bypass.")
                 return saved, True
+            if pause_after_current:
+                return saved, True
     return saved, False
+
+
+def observation_page(position: int | None, current_page: int) -> int | None:
+    """Return page number only for an actual ranked result."""
+    return current_page if position is not None else None

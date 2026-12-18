@@ -39,18 +39,16 @@ class FakePage:
 
 
 class FakeSession:
-    def __init__(self):
-        self.page = FakePage()
-
     def __enter__(self):
         return self
 
     def __exit__(self, *args):
         return None
 
-    def wait_for_search(self, expected_query, timeout_seconds):
+    def wait_for_search(self, expected_query, timeout_seconds, expected_start=0):
         assert expected_query == '"Judul Artikel"'
-        return self.page, "SERP"
+        assert expected_start == 0
+        return FakePage(), "SERP"
 
     def screenshot(self, page, destination):
         from pathlib import Path
@@ -79,8 +77,7 @@ def test_guest_capture_saves_screenshot_ocr_and_vlm_evidence(tmp_path):
         analyzer_fn=lambda *_args, **_kwargs: analysis,
         evidence_dir=tmp_path / "evidence",
     )
-    data = load_run_report_data(database, run_id)
-    observation = data["search_observations"][0]
+    observation = load_run_report_data(database, run_id)["search_observations"][0]
     assert (saved, paused) == (1, True)
     assert observation["status"] == ObservationStatus.FOUND.value
     assert observation["target_position"] == 1

@@ -46,8 +46,9 @@ class GuestSerpSession:
         self._context.pages[0].goto("about:blank")
         return self
 
-    def wait_for_search(self, expected_query: str, timeout_seconds: int = 600):
-        """Wait until the user manually opens Google Search with the expected query."""
+    def wait_for_search(self, expected_query: str, timeout_seconds: int = 600,
+                        expected_start: int = 0):
+        """Wait for a manually opened Google SERP at the requested result-page offset."""
         deadline = time.monotonic() + timeout_seconds
         expected = normalize_query(expected_query)
         while time.monotonic() < deadline:
@@ -58,8 +59,13 @@ class GuestSerpSession:
                     if url.path.startswith("/sorry"):
                         return page, "BLOCKED"
                     if url.path == "/search":
-                        actual = normalize_query(parse_qs(url.query).get("q", [""])[0])
-                        if actual == expected:
+                        params = parse_qs(url.query)
+                        actual = normalize_query(params.get("q", [""])[0])
+                        try:
+                            start = int(params.get("start", ["0"])[0])
+                        except ValueError:
+                            start = -1
+                        if actual == expected and start == expected_start:
                             try:
                                 page.wait_for_load_state("domcontentloaded", timeout=5000)
                             except Exception:
