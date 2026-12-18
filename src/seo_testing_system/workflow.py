@@ -66,8 +66,10 @@ def run_workflow(
         destination = write_run_report(database_path, run_id, destination)
         set_report_path(database_path, run_id, str(destination))
         return {"status": "INCOMPLETE", "search_saved": saved, "search_completed": completed,
-                "search_expected": expected, "page_saved": page_saved, "page_failed": page_failed}
+                "search_expected": expected, "page_saved": page_saved, "page_failed": page_failed,
+                "page_completed": page_completed, "page_expected": page_expected}
     finish_run(database_path, run_id, status="COMPLETED", report_path=str(destination))
     write_run_report(database_path, run_id, destination)
     return {"status": "COMPLETED", "search_saved": saved, "search_completed": completed,
-            "search_expected": expected, "page_saved": page_saved, "page_failed": page_failed}
+            "search_expected": expected, "page_saved": page_saved, "page_failed": page_failed,
+            "page_completed": page_completed, "page_expected": page_expected}
