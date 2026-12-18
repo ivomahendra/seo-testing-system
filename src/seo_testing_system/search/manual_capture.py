@@ -81,6 +81,8 @@ def run_manual_capture(
                         output_fn("Waktu tunggu habis; query ini belum memiliki observasi.")
                         return saved, True
                     output_fn("Halaman berikutnya tidak terdeteksi; menyimpan cakupan yang telah diamati.")
+                    if final_result is not None:
+                        final_result["organic_count"] = organic_before
                     break
 
                 stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
@@ -137,10 +139,11 @@ def run_manual_capture(
                     result["organic_count"] += organic_before
                     final_result = result
                     break
+                result["organic_count"] += organic_before
                 final_result = result
                 if result["status"] != ObservationStatus.NOT_FOUND_IN_SCOPE:
                     break
-                organic_before += result["organic_count"]
+                organic_before = result["organic_count"]
                 if page_index >= max_pages:
                     break
                 command = input_fn(

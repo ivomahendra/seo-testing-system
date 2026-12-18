@@ -151,3 +151,55 @@ def test_capture_rejects_invalid_timeout(tmp_path):
         assert "browser_timeout_seconds" in str(exc)
     else:
         raise AssertionError("Timeout below 30 seconds must be rejected")
+
+
+class FakeTimeoutAfterTwoPages(FakeSession):
+    def __init__(self):
+        self.calls = 0
+
+    def wait_for_search(self, expected_query, timeout_seconds, expected_start=0):
+        self.calls += 1
+        assert expected_start == (self.calls - 1) * 10
+        if self.calls == 3:
+            return None, "TIMEOUT"
+        return FakePage(), "SERP"
+
+
+def test_not_found_organic_count_includes_all_pages_when_next_page_times_out(tmp_path):
+    database = tmp_path / "seo.db"
+    initialize_database(database)
+    run_id = create_run(database, [article()], app_version="0.2.0", run_id="run-timeout-pages")
+    answers = iter(["", "", "", "q"])
+    analyses = iter([
+        {"page_type": "SERP", "complete": True, "notes": "", "results": [
+            {"title": "First Other Result", "visible_url": "https://first.test/a",
+             "is_organic": True, "confidence": 0.99},
+            {"title": "Second Other Result", "visible_url": "https://second.test/b",
+             "is_organic": True, "confidence": 0.99},
+        ]},
+        {"page_type": "SERP", "complete": True, "notes": "", "results": [
+            {"title": "Third Other Result", "visible_url": "https://third.test/c",
+             "is_organic": True, "confidence": 0.99},
+            {"title": "Fourth Other Result", "visible_url": "https://fourth.test/d",
+             "is_organic": True, "confidence": 0.99},
+            {"title": "Fifth Other Result", "visible_url": "https://fifth.test/e",
+             "is_organic": True, "confidence": 0.99},
+        ]},
+    ])
+    ocr_text = (
+        "First Other Result first.test a Second Other Result second.test b "
+        "Third Other Result third.test c Fourth Other Result fourth.test d "
+        "Fifth Other Result fifth.test e"
+    )
+    saved, paused = run_manual_capture(
+        str(database), run_id, input_fn=lambda _prompt: next(answers),
+        output_fn=lambda _message: None, session_factory=FakeTimeoutAfterTwoPages,
+        ocr_fn=lambda _path: (ocr_text, 0.95),
+        analyzer_fn=lambda *_args, **_kwargs: next(analyses),
+        evidence_dir=tmp_path / "evidence",
+    )
+    observation = load_run_report_data(database, run_id)["search_observations"][0]
+    assert (saved, paused) == (1, True)
+    assert observation["status"] == ObservationStatus.NOT_FOUND_IN_SCOPE.value
+    assert observation["pages_inspected"] == 2
+    assert observation["organic_results_inspected"] == 5
