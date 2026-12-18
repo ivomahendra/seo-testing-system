@@ -8,7 +8,7 @@ Aplikasi lokal untuk observasi visibilitas artikel di Google Search dan pengecek
 
 - Validasi CSV artikel (satu keyword utama per artikel).
 - CLI untuk inisialisasi SQLite dan membuat run manual.
-- Penyimpanan snapshot artikel, metadata run, observasi pencarian, dan hasil page QA.
+- Penyimpanan snapshot artikel, metadata run, konfigurasi pencarian aktual, metadata lingkungan non-identifying, URL query yang benar-benar dibuka, observasi pencarian, dan hasil page QA.
 - Pembuatan tiga query per artikel: exact title, URL diagnostic, dan primary keyword.
 - Human-assisted SERP capture berurutan melalui browser default; tidak melakukan scraping Google.
 - Penyimpanan setiap observasi segera, progres query, jeda pemeriksaan yang dapat dikonfigurasi, dan resume dengan melewati query yang sudah tersimpan.
@@ -122,6 +122,7 @@ Analisis mencakup:
 - Jumlah gambar, gambar tanpa alt, dan gambar yang gagal dimuat.
 - Status `document.readyState`, uncaught JavaScript page errors, dan pesan console error yang teramati.
 - Ukuran viewport desktop yang digunakan (1365×900).
+- Konfigurasi pencarian (domain, hl/gl, jumlah hasil per halaman, batas halaman), URL query, waktu observasi, dan metadata runtime (versi Python, OS, dan arsitektur) dicatat di database/laporan.
 - Temuan disimpan sebagai metrik; teks lengkap artikel tidak disimpan.
 
 Runtime/console errors dicatat sebagai temuan diagnostik dan tidak otomatis mengubah PASS menjadi FAIL apabila HTTP dan konten utama memenuhi pemeriksaan dasar. Status PASS bukan jaminan tidak ada bug visual atau fungsional; viewport hanya mencatat ukuran area browser, bukan melakukan visual regression testing.
@@ -175,6 +176,6 @@ CI menginstal Playwright + Chromium dan menjalankan browser integration test ter
 
 ## Batasan pengukuran
 
-Hasil pencarian adalah observasi pada waktu dan konfigurasi tertentu, bukan peringkat universal. Parameter locale Indonesia tidak menghilangkan variasi lokasi, personalisasi, atau data center. `NOT_FOUND_IN_SCOPE` tidak sama dengan `NOT_INDEXED`. Sistem tidak melakukan scraping Google dan tidak menyediakan mekanisme bypass CAPTCHA atau pemblokiran.
+Hasil pencarian adalah observasi pada waktu dan konfigurasi tertentu, bukan peringkat universal. Laporan menyertakan konfigurasi aktual dan URL query untuk membantu audit/reproduksi, tetapi tidak dapat menghilangkan personalisasi atau variasi lokasi Google. Parameter locale Indonesia tidak menghilangkan variasi lokasi, personalisasi, atau data center. `NOT_FOUND_IN_SCOPE` tidak sama dengan `NOT_INDEXED`. Sistem tidak melakukan scraping Google dan tidak menyediakan mekanisme bypass CAPTCHA atau pemblokiran.
 
 Page QA terpisah dari status indexing. Sistem tidak mensimulasikan kunjungan atau dwell time untuk memanipulasi metrik. Browser context yang dibuang hanya membersihkan cookie/storage lokal konteks; hal itu tidak menghapus log server atau riwayat layanan eksternal.

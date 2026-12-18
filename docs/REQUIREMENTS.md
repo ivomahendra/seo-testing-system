@@ -18,7 +18,7 @@ The operator explicitly starts each run. The MVP does not schedule recurring job
 
 ### FR-03 — Search configuration
 
-Use a documented Indonesia-oriented configuration (Google domain, hl=id, gl=id) where supported. Record actual query configuration, timestamp, and available environment metadata. Do not claim these settings eliminate location or personalization effects.
+Use a documented Indonesia-oriented configuration (Google domain, hl=id, gl=id) where supported. Persist the exact run configuration (domain, hl, gl, results per page, and maximum pages), generated URL for each observation, observation timestamp, and available non-identifying environment metadata (Python version/implementation, operating system, release, and machine architecture). Do not collect usernames, hostnames, or unrelated personal data. Locale parameters do not eliminate location or personalization effects.
 
 ### FR-04 — Search types
 
@@ -33,7 +33,7 @@ Measure the target URL's organic position for title and primary-keyword searches
 
 Inspect no more than ten result pages per query. Record pages/results actually inspected. Count organic listings only; exclude ads and non-organic modules. Record page number and absolute organic position when the exact target is found.
 
-If Google changes page structure, returns an unusual layout, blocks access, or the parser cannot confidently identify organic listings, return INCONCLUSIVE or BLOCKED.
+The operator classifies results manually. If Google changes page structure, returns an unusual layout, blocks access, or organic listings cannot confidently be distinguished, record INCONCLUSIVE or BLOCKED. The MVP does not parse or scrape Google result pages.
 
 ### FR-06 — URL matching
 
@@ -48,7 +48,7 @@ Open the supplied URL in an isolated browser context and record:
 - Main content presence and basic text length.
 - Document load and runtime errors where observable.
 - Image load summary where feasible.
-- Basic desktop viewport rendering.
+- Document readiness, observable uncaught runtime/console errors, and the configured desktop viewport (1365×900). The MVP does not perform screenshot comparison or visual-regression analysis.
 
 Page QA does not prove indexing. Optional scrolling is only a functional rendering check on owned/authorized pages, not a traffic or engagement simulation.
 
@@ -71,8 +71,8 @@ Use explicit statuses: FOUND, NOT_FOUND_IN_SCOPE, BLOCKED, INCONCLUSIVE, PAGE_ER
 - Lightweight local SQLite storage.
 - No mandatory cloud service or API key for the MVP.
 - Clear logs without secrets or unnecessary personal data.
-- Unit tests for URL normalization, CSV validation, SERP parsing, position calculation, status mapping, persistence, and report generation.
-- Browser integration tests use controlled fixtures or explicitly authorized test pages.
+- Unit tests for URL normalization, CSV validation, query construction, manual observation input/status semantics, persistence, migrations, and report generation.
+- Browser integration tests use controlled local fixtures; live page QA is restricted to owned or explicitly authorized pages.
 - Graceful shutdown and bounded timeouts.
 - No bypass of CAPTCHA, access controls, or anti-automation restrictions.
 

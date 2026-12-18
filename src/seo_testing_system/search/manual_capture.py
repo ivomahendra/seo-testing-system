@@ -3,6 +3,7 @@
 import time
 import webbrowser
 from collections.abc import Callable
+from dataclasses import replace
 
 from seo_testing_system.models import ObservationStatus, QueryType, SearchObservation
 from seo_testing_system.search.query_builder import build_article_queries
@@ -238,6 +239,7 @@ def run_manual_capture(
             if captured is None:
                 return saved, True
             observation, notes = captured
+            observation = replace(observation, search_url=search_url)
             save_search_observation(database_path, run_id, observation, notes=notes)
             saved += 1
             output_fn("Observasi tersimpan. Melanjutkan ke query berikutnya.")

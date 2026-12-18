@@ -36,7 +36,8 @@
 - [x] Resume interrupted runs by skipping already recorded article/query pairs.
 - [x] Apply conservative URL matching; differing candidates remain inconclusive.
 - [x] Track pages and organic listings actually inspected, with a maximum of ten pages.
-- [x] Test query generation, locale, URL matching, persistence, resume, and invalid run state.
+- [x] Persist exact search configuration, generated query URLs, timestamps, and non-identifying runtime metadata.
+- [x] Test query generation, locale, URL matching, persistence, migrations, resume, and invalid run state.
 - [ ] Validate the workflow manually on a small sample of portfolio articles.
 
 ## Phase 4 — Article page QA
@@ -45,7 +46,7 @@
 - [x] Use a fresh non-persistent browser context for each article.
 - [x] Check navigation, HTTP response, final URL, title, canonical URL, and main content.
 - [x] Analyze meta description, H1/heading outline, word count, estimated reading time, keyword occurrences, internal/external links, image alt text, and broken-image signals.
-- [x] Capture observable document readiness, uncaught page runtime errors, browser console errors, and desktop viewport dimensions.
+- [x] Capture observable document readiness, uncaught page runtime errors, browser console errors, and desktop viewport dimensions (not visual-regression testing).
 - [x] Persist structured metrics and findings through SQLite and include them in TXT reports.
 - [x] Add controlled local-fixture browser integration coverage in CI.
 - [x] Run local Chromium smoke test against all 18 owned Indonesian portfolio articles (18 PASS, 0 failed/incomplete).
