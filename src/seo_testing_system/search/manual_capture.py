@@ -3,9 +3,9 @@
 import json
 import logging
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from collections.abc import Callable
 
 from seo_testing_system.browser.guest_session import GuestSerpSession
 from seo_testing_system.models import ObservationStatus, QueryType, SearchObservation
