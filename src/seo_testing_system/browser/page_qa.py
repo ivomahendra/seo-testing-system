@@ -88,6 +88,7 @@ def run_page_qa(
         return 0, 0
 
     try:
+        from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
         from playwright.sync_api import sync_playwright
     except ImportError as exc:
         raise RuntimeError(
@@ -125,8 +126,6 @@ def run_page_qa(
                         timeout=timeout_ms,
                     )
                     page.locator("body").wait_for(state="attached", timeout=timeout_ms)
-                    from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
-
                     try:
                         page.wait_for_load_state("load", timeout=min(timeout_ms, 5_000))
                         load_completed = True
