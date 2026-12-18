@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Callable
 
 from seo_testing_system.browser.guest_session import GuestSerpSession
-from seo_testing_system.models import QueryType, SearchObservation
+from seo_testing_system.models import ObservationStatus, QueryType, SearchObservation
 from seo_testing_system.search.ocr import extract_ocr_text
 from seo_testing_system.search.query_builder import build_article_queries
 from seo_testing_system.search.search_url import build_google_search_url
@@ -94,11 +94,12 @@ def run_manual_capture(
                 screenshots.append(str(screenshot_path))
                 if state == "BLOCKED":
                     final_result = {
-                        "status": "BLOCKED", "organic_count": organic_before, "position": None,
-                        "matched_url": None, "confidence": 1.0,
+                        "status": ObservationStatus.BLOCKED, "organic_count": organic_before,
+                        "position": None, "matched_url": None, "confidence": 1.0,
                         "notes": "Google menampilkan halaman pembatasan /sorry.",
                     }
-                    page_records.append({"page": page_index, "page_type": "CAPTCHA"})
+                    page_records.append({"page": page_index, "screenshot": str(screenshot_path),
+                                         "page_type": "CAPTCHA"})
                     break
 
                 ocr_text, ocr_confidence = ocr_fn(screenshot_path)
@@ -107,11 +108,12 @@ def run_manual_capture(
                 if re.search(r"unusual traffic|not a robot|verify you are human|captcha|access denied",
                              ocr_text, re.IGNORECASE):
                     final_result = {
-                        "status": "BLOCKED", "organic_count": organic_before, "position": None,
-                        "matched_url": None, "confidence": ocr_confidence,
+                        "status": ObservationStatus.BLOCKED, "organic_count": organic_before,
+                        "position": None, "matched_url": None, "confidence": ocr_confidence,
                         "notes": "OCR mendeteksi CAPTCHA atau access denied.",
                     }
-                    page_records.append({"page": page_index, "page_type": "CAPTCHA"})
+                    page_records.append({"page": page_index, "screenshot": str(screenshot_path),
+                                         "page_type": "CAPTCHA"})
                     break
 
                 analysis = analyzer_fn(screenshot_path, ocr_text, model=model, ollama_url=ollama_url)
@@ -119,24 +121,25 @@ def run_manual_capture(
                     analysis, ocr_text, article["url"],
                     measure_position=query_type != QueryType.URL_DIAGNOSTIC,
                 )
+                if ocr_confidence < 0.50 and result["status"] != ObservationStatus.BLOCKED:
+                    result.update(status=ObservationStatus.INCONCLUSIVE, position=None,
+                                  matched_url=None, notes="Confidence OCR terlalu rendah.")
                 page_records.append({
                     "page": page_index, "screenshot": str(screenshot_path),
                     "ocr_text": ocr_text[:20000], "ocr_confidence": ocr_confidence,
                     "vlm": analysis, "decision": {
-                        "status": str(result["status"]),
-                        "organic_count": result["organic_count"],
-                        "local_position": result["position"],
-                        "confidence": result["confidence"],
+                        "status": str(result["status"]), "organic_count": result["organic_count"],
+                        "local_position": result["position"], "confidence": result["confidence"],
                     },
                 })
-                if result["status"] == "FOUND":
+                if result["status"] == ObservationStatus.FOUND:
                     if result["position"] is not None:
                         result["position"] += organic_before
                     result["organic_count"] += organic_before
                     final_result = result
                     break
                 final_result = result
-                if result["status"] != "NOT_FOUND_IN_SCOPE":
+                if result["status"] != ObservationStatus.NOT_FOUND_IN_SCOPE:
                     break
                 organic_before += result["organic_count"]
                 if page_index >= max_pages:
@@ -155,12 +158,12 @@ def run_manual_capture(
             all_ocr = "\n".join(ocr_parts)
             combined_confidence = min(confidence_values) if confidence_values else final_result["confidence"]
             status = final_result["status"]
+            target_page = page_index if status == ObservationStatus.FOUND else None
             observation = SearchObservation(
                 article_id=article["id"], query_type=query_type, query_text=query_text,
                 status=status, pages_inspected=len(screenshots),
                 organic_results_inspected=final_result["organic_count"],
-                target_position=final_result["position"],
-                target_page=page_index if final_result["position"] is not None else None,
+                target_position=final_result["position"], target_page=target_page,
                 matched_url=final_result["matched_url"],
                 search_url=build_google_search_url(query_text, run["locale"]),
                 screenshot_path=json.dumps(screenshots, ensure_ascii=False),
@@ -168,9 +171,8 @@ def run_manual_capture(
                 ocr_text=all_ocr[:20000],
                 analysis_json=json.dumps({"pages": page_records, "decision": {
                     "status": str(status), "organic_count": final_result["organic_count"],
-                    "position": final_result["position"], "target_page": observation_page(
-                        final_result["position"], page_index
-                    ), "confidence": final_result["confidence"],
+                    "position": final_result["position"], "target_page": target_page,
+                    "confidence": final_result["confidence"],
                 }}, ensure_ascii=False),
             )
             notes = (
@@ -180,14 +182,9 @@ def run_manual_capture(
             save_search_observation(database_path, run_id, observation, notes=notes)
             saved += 1
             output_fn(f"Observasi tersimpan: {status}; halaman diamati: {len(screenshots)}.")
-            if status == "BLOCKED":
+            if status == ObservationStatus.BLOCKED:
                 output_fn("Google membatasi akses. Program berhenti tanpa retry atau bypass.")
                 return saved, True
             if pause_after_current:
                 return saved, True
     return saved, False
-
-
-def observation_page(position: int | None, current_page: int) -> int | None:
-    """Return page number only for an actual ranked result."""
-    return current_page if position is not None else None

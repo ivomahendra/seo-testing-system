@@ -8,7 +8,8 @@ def _result(title, url, organic=True, confidence=0.95):
 
 
 def test_target_position_counts_only_confident_organic_results():
-    ocr = "First Result https://first.test/a Target Article https://example.com/post/"
+    ocr = ("First Result https://first.test/a Sponsored Result https://ad.test/ "
+           "Target Article https://example.com/post/")
     analysis = {"page_type": "SERP", "complete": True, "results": [
         _result("First Result", "https://first.test/a"),
         _result("Sponsored Result", "https://ad.test/", organic=False),

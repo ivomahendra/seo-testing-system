@@ -97,7 +97,7 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
         f"Observasi pencarian     : {len(observations)}",
         f"Pemeriksaan halaman     : {len(page_checks)}",
         "Hasil ini merupakan observasi pada waktu dan konfigurasi run ini.",
-        "NOT_FOUND_IN_SCOPE hanya berlaku untuk hasil yang benar-benar terlihat pada screenshot.",
+        "NOT_FOUND_IN_SCOPE tidak berarti NOT_INDEXED; status hanya berlaku pada halaman yang diperiksa.",
         "Page QA yang berhasil tidak membuktikan halaman telah terindeks.",
         "Posisi hanya dihitung dari listing organik yang terverifikasi OCR dan VLM.",
         "Screenshot dan OCR adalah bukti lokal; model lokal dapat salah mengklasifikasikan hasil.",
@@ -105,8 +105,7 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
         "CAKUPAN WORKFLOW", "-" * 52,
         f"Query belum dicatat: {max(0, len(data['articles']) * 3 - len(observations))}",
         f"Artikel belum diperiksa page QA: {max(0, len(data['articles']) - len(checked))}",
-        "BLOCKED berarti akses terhalang; program tidak melakukan retry atau bypass.",
-        "",
+        "BLOCKED berarti akses terhalang; program tidak melakukan retry atau bypass.", "",
     ])
     for status in ("FOUND", "NOT_FOUND_IN_SCOPE", "BLOCKED", "INCONCLUSIVE"):
         lines.append(f"SERP {status}: {sum(x['status'] == status for x in observations)}")

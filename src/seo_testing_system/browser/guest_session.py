@@ -27,24 +27,21 @@ class GuestSerpSession:
                 "dan playwright install chromium."
             ) from exc
         self._temporary_profile = tempfile.TemporaryDirectory(prefix="seo-guest-")
-        self._playwright = sync_playwright().start()
         try:
+            self._playwright = sync_playwright().start()
             self._context = self._playwright.chromium.launch_persistent_context(
                 user_data_dir=self._temporary_profile.name, headless=self.headless,
                 args=["--guest", "--no-first-run", "--disable-sync"],
                 viewport={"width": 1365, "height": 900},
                 locale="id-ID", timezone_id="Asia/Jakarta",
             )
+            if not self._context.pages:
+                self._context.new_page()
+            self._context.pages[0].goto("about:blank")
+            return self
         except Exception:
-            self._playwright.stop()
-            self._playwright = None
-            self._temporary_profile.cleanup()
-            self._temporary_profile = None
+            self._cleanup()
             raise
-        if not self._context.pages:
-            self._context.new_page()
-        self._context.pages[0].goto("about:blank")
-        return self
 
     def wait_for_search(self, expected_query: str, timeout_seconds: int = 600,
                         expected_start: int = 0):
@@ -81,13 +78,18 @@ class GuestSerpSession:
         page.screenshot(path=str(path), full_page=True, animations="disabled")
         return path
 
-    def __exit__(self, exc_type, exc, traceback):
+    def _cleanup(self):
         try:
             if self._context is not None:
                 self._context.close()
         finally:
-            if self._playwright is not None:
-                self._playwright.stop()
-            if self._temporary_profile is not None:
-                self._temporary_profile.cleanup()
+            try:
+                if self._playwright is not None:
+                    self._playwright.stop()
+            finally:
+                if self._temporary_profile is not None:
+                    self._temporary_profile.cleanup()
         self._context = self._playwright = self._temporary_profile = None
+
+    def __exit__(self, exc_type, exc, traceback):
+        self._cleanup()
