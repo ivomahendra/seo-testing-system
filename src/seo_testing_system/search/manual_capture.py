@@ -13,6 +13,7 @@ from seo_testing_system.search.query_builder import build_article_queries
 from seo_testing_system.search.search_url import build_google_search_url
 from seo_testing_system.search.vision_analyzer import analyze_screenshot, evaluate_serp_analysis
 from seo_testing_system.storage.repository import load_run_report_data, save_search_observation
+
 Input = Callable[[str], str]
 Output = Callable[[str], None]
 
