@@ -93,7 +93,16 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
             f"Konten ada   : {item['content_detected'] if item['content_detected'] is not None else '-'}",
             f"Waktu        : {_local_time(item['checked_at'], timezone)}", f"Error        : {item['error'] or '-'}", "",
         ])
-    checked = {item["article_id"] for item in page_checks}
+    # Keep every attempt visible above, but summarize only the latest attempt
+    # per article so a recovered PAGE_ERROR does not remain a current failure.
+    latest_page_checks = {}
+    for item in page_checks:
+        latest_page_checks[item["article_id"]] = item
+    current_page_checks = list(latest_page_checks.values())
+    checked = {
+        article_id for article_id, item in latest_page_checks.items()
+        if item["status"] != "PAGE_ERROR"
+    }
     lines.extend([
         "RINGKASAN DAN BATASAN", "-" * 52,
         f"Artikel dalam run         : {len(data['articles'])}",
@@ -113,7 +122,11 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
     for status in ("FOUND", "NOT_FOUND_IN_SCOPE", "BLOCKED", "INCONCLUSIVE"):
         lines.append(f"SERP {status}: {sum(x['status'] == status for x in observations)}")
     for status in ("PASS", "FAIL", "PAGE_ERROR", "INCONCLUSIVE"):
-        lines.append(f"PAGE QA {status}: {sum(x['status'] == status for x in page_checks)}")
+        lines.append(
+            f"PAGE QA terbaru {status}: "
+            f"{sum(x['status'] == status for x in current_page_checks)}"
+        )
+    lines.append(f"Total percobaan Page QA (termasuk riwayat): {len(page_checks)}")
     return "\n".join(lines)
 
 
