@@ -45,13 +45,14 @@ def _append_runtime_findings(
     page_errors: list[str],
     console_errors: list[str],
     ready_state: str,
+    load_completed: bool,
     viewport: dict[str, int] | None,
 ) -> None:
     """Add bounded browser diagnostics to the existing structured findings."""
-    if ready_state != "complete":
-        findings.append(f"DOCUMENT_READY_STATE_{ready_state.upper()}")
-    else:
+    if load_completed and ready_state == "complete":
         findings.append("DOCUMENT_LOAD_COMPLETE")
+    else:
+        findings.append(f"DOCUMENT_LOAD_INCOMPLETE_READY_STATE_{ready_state.upper()}")
 
     if viewport:
         findings.append(
@@ -124,6 +125,13 @@ def run_page_qa(
                         timeout=timeout_ms,
                     )
                     page.locator("body").wait_for(state="attached", timeout=timeout_ms)
+                    from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
+                    try:
+                        page.wait_for_load_state("load", timeout=min(timeout_ms, 5_000))
+                        load_completed = True
+                    except PlaywrightTimeoutError:
+                        load_completed = False
                     snapshot = page.evaluate(_SNAPSHOT_SCRIPT)
                     analysis = analyze_page_snapshot(
                         snapshot, article["url"], article["keyword"]
@@ -134,6 +142,7 @@ def run_page_qa(
                         page_errors,
                         console_errors,
                         snapshot.get("document_ready_state", "unknown"),
+                        load_completed,
                         page.viewport_size,
                     )
                     http_status = response.status if response else None
