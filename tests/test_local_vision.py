@@ -91,6 +91,7 @@ def test_ollama_vision_client_sends_image_only_to_local_endpoint(tmp_path, monke
 @pytest.mark.parametrize("url", [
     "https://example.com:11434", "http://192.168.1.10:11434",
     "http://user:pass@127.0.0.1:11434", "ftp://localhost:11434",
+    "http://localhost:11434/custom-path",
 ])
 def test_ollama_vision_client_rejects_non_loopback_endpoint(tmp_path, monkeypatch, url):
     image = tmp_path / "capture.png"
