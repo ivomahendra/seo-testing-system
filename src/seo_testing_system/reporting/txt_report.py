@@ -22,6 +22,16 @@ def _display(item: dict, key: str) -> str:
     return str(value) if value is not None else "-"
 
 
+def _latest_page_checks(page_checks: list[dict]) -> list[dict]:
+    """Return the latest attempt for each article, preserving input order."""
+    latest: dict[str, dict] = {}
+    for item in page_checks:
+        article_id = item["article_id"]
+        if article_id not in latest or item["id"] > latest[article_id]["id"]:
+            latest[article_id] = item
+    return sorted(latest.values(), key=lambda item: item["id"])
+
+
 def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
     run = data["run"]
     search_config = json.loads(run.get("search_config_json") or "{}")
@@ -69,7 +79,7 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
             f"Waktu        : {_local_time(item['observed_at'], timezone)}",
             f"Catatan      : {item['notes'] or '-'}", "",
         ])
-    lines.extend(["PEMERIKSAAN HALAMAN", "-" * 52])
+    lines.extend(["PEMERIKSAAN HALAMAN — RIWAYAT PERCOBAAN", "-" * 52])
     page_checks = data["page_checks"]
     if not page_checks:
         lines.append("Belum ada hasil page QA yang tersimpan.")
@@ -93,13 +103,29 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
             f"Konten ada   : {item['content_detected'] if item['content_detected'] is not None else '-'}",
             f"Waktu        : {_local_time(item['checked_at'], timezone)}", f"Error        : {item['error'] or '-'}", "",
         ])
-    checked = {item["article_id"] for item in page_checks}
+    latest_checks = _latest_page_checks(page_checks)
+    latest_by_status = {
+        status: sum(item["status"] == status for item in latest_checks)
+        for status in ("PASS", "FAIL", "PAGE_ERROR", "INCONCLUSIVE")
+    }
+    completed_ids = {
+        item["article_id"] for item in latest_checks if item["status"] != "PAGE_ERROR"
+    }
+    retry_ids = {
+        item["article_id"] for item in latest_checks if item["status"] == "PAGE_ERROR"
+    }
+    not_started = len(data["articles"]) - len(latest_checks)
     lines.extend([
         "RINGKASAN DAN BATASAN", "-" * 52,
-        f"Artikel dalam run         : {len(data['articles'])}",
-        f"Observasi pencarian     : {len(observations)}",
-        f"Pemeriksaan halaman     : {len(page_checks)}",
-        "Hasil ini merupakan observasi pada waktu dan konfigurasi run ini.",
+        f"Artikel dalam run                 : {len(data['articles'])}",
+        f"Observasi pencarian (total)        : {len(observations)}",
+        f"Page QA attempts (riwayat)         : {len(page_checks)}",
+        f"Artikel dengan hasil QA terbaru    : {len(completed_ids)}",
+        f"Artikel menunggu pemeriksaan       : {max(0, not_started)}",
+        f"Artikel PAGE_ERROR perlu retry    : {len(retry_ids)}",
+        "Status di bawah dihitung dari percobaan TERBARU per artikel:",
+        *[f"Page QA terbaru {status}: {count}" for status, count in latest_by_status.items()],
+        "Riwayat percobaan lama tetap ditampilkan; status terbaru menentukan progres.",
         "NOT_FOUND_IN_SCOPE tidak berarti NOT_INDEXED; status hanya berlaku pada halaman yang diperiksa.",
         "Page QA yang berhasil tidak membuktikan halaman telah terindeks.",
         "Posisi hanya dihitung dari listing organik yang terverifikasi OCR dan VLM.",
@@ -107,13 +133,11 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
         "Guest session menghapus profil sementara lokal, bukan log atau riwayat sisi Google.", "",
         "CAKUPAN WORKFLOW", "-" * 52,
         f"Query belum dicatat: {max(0, len(data['articles']) * 3 - len(observations))}",
-        f"Artikel belum diperiksa page QA: {max(0, len(data['articles']) - len(checked))}",
+        f"Artikel belum memiliki hasil QA final: {max(0, len(data['articles']) - len(completed_ids))}",
         "BLOCKED berarti akses terhalang; program tidak melakukan retry atau bypass.", "",
     ])
     for status in ("FOUND", "NOT_FOUND_IN_SCOPE", "BLOCKED", "INCONCLUSIVE"):
         lines.append(f"SERP {status}: {sum(x['status'] == status for x in observations)}")
-    for status in ("PASS", "FAIL", "PAGE_ERROR", "INCONCLUSIVE"):
-        lines.append(f"PAGE QA {status}: {sum(x['status'] == status for x in page_checks)}")
     return "\n".join(lines)
 
 
