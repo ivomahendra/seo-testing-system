@@ -7,8 +7,9 @@ from seo_testing_system.config import DEFAULT_COUNTRY, DEFAULT_GOOGLE_DOMAIN
 
 
 def normalize_query(value: str) -> str:
-    """Normalize whitespace and quote variants when matching a manually entered query."""
-    return re.sub(r"\s+", " ", value.strip().replace("“", '"').replace("”", '"')).strip('"').casefold()
+    """Normalize whitespace, case, and typographic quotes without changing query operators."""
+    normalized = value.strip().replace("“", '"').replace("”", '"')
+    return re.sub(r"\s+", " ", normalized).casefold()
 
 
 def build_search_configuration(locale: str = "id-ID", max_pages: int = 10) -> dict[str, str | int]:
