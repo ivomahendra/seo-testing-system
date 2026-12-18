@@ -87,7 +87,7 @@ def _local_ollama_endpoint(value: str) -> str:
         raise ValueError("URL Ollama tidak valid.") from exc
     if (parsed.scheme != "http" or hostname not in {"localhost", "127.0.0.1", "::1"}
             or parsed.username is not None or parsed.password is not None
-            or parsed.query or parsed.fragment):
+            or parsed.path not in {"", "/"} or parsed.query or parsed.fragment):
         raise ValueError("Ollama harus menggunakan endpoint HTTP loopback (localhost/127.0.0.1/::1).")
     return value.rstrip("/")
 
