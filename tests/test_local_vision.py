@@ -174,6 +174,8 @@ def test_local_ollama_request_installs_redirect_rejection_handler(monkeypatch):
     with _open_local_request(request, 10):
         pass
     assert _NoRedirectHandler in captured["handlers"]
+    proxy_handlers = [item for item in captured["handlers"] if isinstance(item, __import__("urllib.request").request.ProxyHandler)]
+    assert len(proxy_handlers) == 1 and proxy_handlers[0].proxies == {}
     assert captured["timeout"] == 10
 
 
