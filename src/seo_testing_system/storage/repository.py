@@ -1,7 +1,5 @@
 """Persistence helpers for articles, runs, and observations."""
 
-import json
-import platform
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -10,7 +8,6 @@ from pathlib import Path
 from uuid import uuid4
 
 from seo_testing_system.models import Article, SearchObservation
-from seo_testing_system.search.search_url import build_search_configuration
 
 
 def utc_now() -> str:
@@ -47,14 +44,6 @@ def create_run(
 
     identifier = run_id or str(uuid4())
     now = utc_now()
-    search_config = build_search_configuration(locale, search_scope_pages)
-    environment_metadata = {
-        "python_version": platform.python_version(),
-        "python_implementation": platform.python_implementation(),
-        "operating_system": platform.system(),
-        "os_release": platform.release(),
-        "machine": platform.machine(),
-    }
     with connect_database(path) as connection:
         connection.executemany(
             """
@@ -69,17 +58,10 @@ def create_run(
         )
         connection.execute(
             """
-            INSERT INTO runs (
-                id, started_at, locale, search_scope_pages, status, app_version,
-                search_config_json, environment_metadata_json
-            )
-            VALUES (?, ?, ?, ?, 'RUNNING', ?, ?, ?)
+            INSERT INTO runs (id, started_at, locale, search_scope_pages, status, app_version)
+            VALUES (?, ?, ?, ?, 'RUNNING', ?)
             """,
-            (
-                identifier, now, locale, search_scope_pages, app_version,
-                json.dumps(search_config, ensure_ascii=False, sort_keys=True),
-                json.dumps(environment_metadata, ensure_ascii=False, sort_keys=True),
-            ),
+            (identifier, now, locale, search_scope_pages, app_version),
         )
         connection.executemany(
             """
@@ -164,17 +146,16 @@ def save_search_observation(
         cursor = connection.execute(
             """
             INSERT INTO search_observations (
-                run_id, article_id, query_type, query_text, search_url, status,
+                run_id, article_id, query_type, query_text, status,
                 pages_inspected, organic_results_inspected, target_position,
                 target_page, matched_url, observed_at, notes
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 run_id,
                 observation.article_id,
                 observation.query_type.value,
                 observation.query_text,
-                observation.search_url,
                 observation.status.value,
                 observation.pages_inspected,
                 observation.organic_results_inspected,

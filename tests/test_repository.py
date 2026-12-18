@@ -25,6 +25,8 @@ def test_create_run_persists_article_snapshot(tmp_path):
     data = load_run_report_data(db, run_id)
     assert data["run"]["status"] == "RUNNING"
     assert data["articles"][0]["id"] == "article-1"
+    assert '"google_domain"' in data["run"]["search_config_json"]
+    assert '"python_version"' in data["run"]["environment_metadata_json"]
 
 
 def test_save_observations_and_finish_run(tmp_path):
@@ -41,6 +43,7 @@ def test_save_observations_and_finish_run(tmp_path):
         target_position=7,
         target_page=1,
         matched_url="https://example.com/post/",
+        search_url="https://www.google.co.id/search?q=keyword&hl=id&gl=id&num=10",
     )
     save_search_observation(db, run_id, observation, notes="observasi uji")
     save_page_check(
@@ -58,6 +61,9 @@ def test_save_observations_and_finish_run(tmp_path):
     assert data["run"]["status"] == "COMPLETED"
     assert data["run"]["report_path"] == "reports/test.txt"
     assert data["search_observations"][0]["target_position"] == 7
+    assert data["search_observations"][0]["search_url"].startswith(
+        "https://www.google.co.id/search?"
+    )
     assert data["page_checks"][0]["content_detected"] == 1
 
 

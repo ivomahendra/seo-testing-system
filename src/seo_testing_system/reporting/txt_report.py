@@ -1,6 +1,5 @@
 """Plain-text report formatting for one stored run."""
 
-import json
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -25,8 +24,6 @@ def _display(item: dict, key: str) -> str:
 def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
     """Render a report snapshot without performing database or network I/O."""
     run = data["run"]
-    search_config = json.loads(run.get("search_config_json") or "{}")
-    environment = json.loads(run.get("environment_metadata_json") or "{}")
     lines = [
         "SEO TESTING SYSTEM — LAPORAN RUN",
         "=" * 52,
@@ -37,15 +34,6 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
         f"Locale       : {run['locale']}",
         f"Cakupan SERP : maksimal {run['search_scope_pages']} halaman per query",
         f"Versi aplikasi: {run['app_version']}",
-        f"Google domain : {search_config.get('google_domain', '-')}",
-        f"Search hl/gl  : {search_config.get('hl', '-')}/{search_config.get('gl', '-')}",
-        f"Hasil/halaman : {search_config.get('results_per_page', '-')}",
-        f"Max halaman   : {search_config.get('max_result_pages', '-')}",
-        f"Python        : {environment.get('python_version', '-')}",
-        f"Implementasi  : {environment.get('python_implementation', '-')}",
-        f"OS            : {environment.get('operating_system', '-')}",
-        f"OS release    : {environment.get('os_release', '-')}",
-        f"Arsitektur    : {environment.get('machine', '-')}",
         "",
         "DAFTAR ARTIKEL DALAM RUN",
         "-" * 52,
@@ -66,7 +54,6 @@ def render_run_report(data: dict, timezone: str = "Asia/Jakarta") -> str:
                 f"Keyword      : {item['keyword']}",
                 f"Jenis query  : {item['query_type']}",
                 f"Query        : {item['query_text']}",
-                f"Search URL   : {item.get('search_url') or '-'}",
                 f"Status       : {item['status']}",
                 f"Halaman dicek: {item['pages_inspected']}",
                 f"Hasil organik: {item['organic_results_inspected']}",

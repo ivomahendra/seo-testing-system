@@ -39,7 +39,6 @@ class SearchObservation:
     target_position: int | None = None
     target_page: int | None = None
     matched_url: str | None = None
-    search_url: str | None = None
 
     def __post_init__(self) -> None:
         if self.pages_inspected < 0 or self.organic_results_inspected < 0:

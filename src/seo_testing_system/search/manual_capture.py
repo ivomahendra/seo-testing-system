@@ -1,7 +1,6 @@
 """Sequential, human-assisted SERP observation and persistence."""
 
 import time
-from dataclasses import replace
 import webbrowser
 from collections.abc import Callable
 
@@ -239,7 +238,6 @@ def run_manual_capture(
             if captured is None:
                 return saved, True
             observation, notes = captured
-            observation = replace(observation, search_url=search_url)
             save_search_observation(database_path, run_id, observation, notes=notes)
             saved += 1
             output_fn("Observasi tersimpan. Melanjutkan ke query berikutnya.")
