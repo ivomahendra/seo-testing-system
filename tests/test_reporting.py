@@ -29,7 +29,6 @@ def test_report_includes_run_metadata_and_articles(tmp_path):
     assert "Python        :" in report
 
 
-
 def test_report_summarizes_latest_page_qa_attempt_but_preserves_history(tmp_path):
     db = tmp_path / "seo.db"
     output = tmp_path / "reports" / "retry.txt"
