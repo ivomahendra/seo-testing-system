@@ -169,7 +169,7 @@ def test_not_found_organic_count_includes_all_pages_when_next_page_times_out(tmp
     database = tmp_path / "seo.db"
     initialize_database(database)
     run_id = create_run(database, [article()], app_version="0.2.0", run_id="run-timeout-pages")
-    answers = iter(["", "", ""])
+    answers = iter(["", "", "", "q"])
     analyses = iter([
         {"page_type": "SERP", "complete": True, "notes": "", "results": [
             {"title": "First Other Result", "visible_url": "https://first.test/a",
@@ -199,7 +199,7 @@ def test_not_found_organic_count_includes_all_pages_when_next_page_times_out(tmp
         evidence_dir=tmp_path / "evidence",
     )
     observation = load_run_report_data(database, run_id)["search_observations"][0]
-    assert (saved, paused) == (1, False)
+    assert (saved, paused) == (1, True)
     assert observation["status"] == ObservationStatus.NOT_FOUND_IN_SCOPE.value
     assert observation["pages_inspected"] == 2
     assert observation["organic_results_inspected"] == 5
